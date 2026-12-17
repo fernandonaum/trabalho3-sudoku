@@ -87,7 +87,7 @@ Cada linha reúne 30 tabuleiros e três sementes. **Original** conta soluções 
 | LBM + random | 90/90 | 89/90 | 14,58 | 4187,2 | 0,000 | 0,011 | 1,01 |
 | LBM + greedy | 90/90 | 89/90 | 14,32 | 4656,6 | 0,000 | 0,011 | 1,02 |
 
-O LBM ajustado resolveu 89/90 pares com as pistas originais e o LTN resolveu 75/90. O `greedy` testa cada candidata com uma nova inferência, usa a mesma semente na rodada e reaproveita a melhor execução. A comparação das heurísticas em [A2 e A4](docs/ANALISE.md#33-entradas-inconsistentes-do-professor) usa o mínimo exato obtido por enumeração independente.
+O LBM ajustado resolveu 89/90 pares com as pistas originais e o LTN resolveu 75/90. O `greedy` testa cada candidata com uma nova inferência, usa a mesma semente na rodada e reaproveita a melhor execução. A comparação das heurísticas em [A2 e A4](docs/ANALISE.md#33-análise-de-instâncias-inconsistentes) usa o mínimo exato obtido por enumeração independente.
 
 ### Validação em outras entradas
 

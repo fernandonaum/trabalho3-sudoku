@@ -259,7 +259,7 @@ No LTN, as colunas concentram 40 das 84 violações. A escolha local por `argmax
 
 **11. Quais são os limites?** A perda contínua do LTN pode diminuir sem eliminar conflitos na projeção. O LBM depende da trajetória e do resfriamento. O reparo pode alterar pistas corretas e não certifica custo mínimo. Para avaliar essa última limitação, comparamos o resultado das heurísticas a uma enumeração exata.
 
-### 3.3 Entradas inconsistentes do professor
+### 3.3 Análise de instâncias inconsistentes
 
 Os exemplos de [sample_boards.csv](../data/sample_boards.csv) têm IDs A0 a A5, independentes dos IDs B0 a B29. A enumeração encontrou, nessa ordem, 1, 1, 0, 1, 0 e 2 completações. Para cada uma das 288 grades estruturais, contamos quantas pistas originais seriam desrespeitadas. O menor custo foi um tanto para A2 quanto para A4. Houve seis grades de custo mínimo para A2 e doze para A4. Essa auditoria estabelece uma referência exata de MaxSAT parcial com pesos unitários para as pistas.
 
