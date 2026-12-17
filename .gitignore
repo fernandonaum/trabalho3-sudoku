@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+out.csv
+*.pdf
+!ENUNCIADO.pdf
+
+!relatorio.pdf
+*.aux
+*.log
+*.out
+.DS_Store
+docs/relatorio/relatorio.pdf
+.ruff_cache/
+.pytest_cache/

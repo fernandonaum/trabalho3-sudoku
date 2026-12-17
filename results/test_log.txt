@@ -1,0 +1,27 @@
+test_9x9_real_repair (test_protocol.ProtocolTests.test_9x9_real_repair) ... ok
+test_all_288_completions_against_cnf (test_protocol.ProtocolTests.test_all_288_completions_against_cnf) ... ok
+test_classic_9x9_by_unit_propagation (test_protocol.ProtocolTests.test_classic_9x9_by_unit_propagation) ... ok
+test_greedy_and_degree_disagree (test_protocol.ProtocolTests.test_greedy_and_degree_disagree) ... ok
+test_no_candidate_and_incomplete_proposal (test_protocol.ProtocolTests.test_no_candidate_and_incomplete_proposal) ... ok
+test_no_move_on_inconsistent_full_board (test_protocol.ProtocolTests.test_no_move_on_inconsistent_full_board) ... ok
+test_pairing_uses_keys_even_if_shuffled (test_protocol.ProtocolTests.test_pairing_uses_keys_even_if_shuffled) ... ok
+test_propagation_certificates (test_protocol.ProtocolTests.test_propagation_certificates) ... ok
+test_raw_lbm_freezes_clue_bits (test_protocol.ProtocolTests.test_raw_lbm_freezes_clue_bits) ... ok
+test_readme (test_protocol.ProtocolTests.test_readme) ... ok
+test_reference_samples (test_protocol.ProtocolTests.test_reference_samples) ... ok
+test_variable_and_state_bounds (test_protocol.ProtocolTests.test_variable_and_state_bounds) ... ok
+test_benchmark (test_sudoku.SudokuTests.test_benchmark) ... ok
+test_energy (test_sudoku.SudokuTests.test_energy) ... ok
+test_kb (test_sudoku.SudokuTests.test_kb) ... ok
+test_real_inconsistent (test_sudoku.SudokuTests.test_real_inconsistent) ... ok
+test_repair (test_sudoku.SudokuTests.test_repair) ... ok
+test_rules (test_sudoku.SudokuTests.test_rules) ... ok
+test_kb_counts_and_solution (test_sudoku_9x9.Sudoku9x9Tests.test_kb_counts_and_solution) ... ok
+test_ltn_and_lbm_on_complete_and_near_complete_boards (test_sudoku_9x9.Sudoku9x9Tests.test_ltn_and_lbm_on_complete_and_near_complete_boards) ... ok
+test_ltn_grounded_rules (test_sudoku_9x9.Sudoku9x9Tests.test_ltn_grounded_rules) ... ok
+test_repair_heuristics (test_sudoku_9x9.Sudoku9x9Tests.test_repair_heuristics) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 4.554s
+
+OK

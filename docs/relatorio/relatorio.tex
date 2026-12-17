@@ -1,0 +1,243 @@
+\documentclass[12pt]{article}
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\babelprovide[import,main]{brazilian}
+\usepackage{amsmath,booktabs,array,graphicx,microtype}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{
+  pdftitle={Raciocínio neurossimbólico no Sudoku 4×4 com LTN, LBM e reparo MaxSAT},
+  pdfauthor={Fernando Naum Santos Batista, Gabriel Lucas Araújo Matos, Guilherme Paiva Orlando, Luis Felipe Ferreira Cavalcante, Yuri Garcia e Silva},
+  pdfsubject={Fundamentos de IA, Trabalho 3, Equipe 5, IComp/UFAM}}
+\renewcommand{\tablename}{Tabela}
+\renewcommand{\figurename}{Figura}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\setlength{\belowcaptionskip}{3pt}
+\makeatletter
+\renewcommand{\@biblabel}[1]{}
+\makeatother
+\newcommand{\m}[1]{\textit{#1}}
+\newcommand{\question}[1]{\par\noindent\textbf{#1}\enspace}
+\newcommand{\bad}[1]{\ensuremath{#1^{*}}}
+\newcommand{\fail}[1]{\ensuremath{#1^{\dagger}}}
+\newcommand{\grid}[4]{%
+  \begingroup\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.06}%
+  \begin{tabular}{|cc|cc|}\hline
+    #1\\#2\\\hline#3\\#4\\\hline
+  \end{tabular}\endgroup}
+\title{Raciocínio neurossimbólico no Sudoku 4×4 com\\LTN, LBM e reparo MaxSAT}
+\author{Fernando Naum Santos Batista\inst{1}, Gabriel Lucas Araújo Matos\inst{1},\\
+Guilherme Paiva Orlando\inst{1}, Luis Felipe Ferreira Cavalcante\inst{1},\\
+Yuri Garcia e Silva\inst{1}}
+\address{Instituto de Computação -- Universidade Federal do Amazonas (UFAM)\\
+Manaus, AM, Brasil\\
+Fundamentos de IA -- Prof. Edjard Mota -- Equipe 5 -- 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We compare gradient-based inference (LTN), energy-based sampling (LBM) and heuristic MaxSAT repair on 30 Sudoku boards with three seeds. LBM solved 89 of 90 runs and LTN solved 75. Testing each clue removal through a new inference step allowed greedy repair to complete all 90 LTN runs, yet only 82 outcomes respected the original clues. On two inconsistent boards, exhaustive enumeration showed that changing one clue was necessary and sufficient.
+\end{abstract}
+\begin{resumo}
+Comparamos inferência por gradiente (LTN), amostragem por energia (LBM) e reparo heurístico MaxSAT em 30 tabuleiros com três sementes. O LBM resolveu 89 de 90 tentativas e o LTN resolveu 75. Ao testar cada retirada de pista com uma nova inferência, o reparo guloso completou as 90 tentativas do LTN, mas só 82 respostas preservaram todas as pistas. Em duas entradas inconsistentes, a enumeração demonstrou que alterar uma pista era necessário e suficiente.
+\end{resumo}
+
+\section{Introdução}
+Uma grade pode respeitar as linhas, colunas e blocos do Sudoku e ainda contrariar uma pista recebida. No tabuleiro 24, por exemplo, o reparo substituiu um 4 por um 2 e eliminou os conflitos de coluna. Uma segunda execução do LBM com outra semente resolveu a entrada sem trocar nenhuma pista. Esse caso motiva a pergunta central do trabalho. Quando o reparo recupera uma solução do problema original e quando resolve outra instância?
+
+A integração entre raciocínio lógico e métodos de aprendizagem permite estudar essa questão com representações diferentes da mesma base de conhecimento (KB) \cite{tran}. Usamos a formulação do Trabalho~3 de Fundamentos de IA \cite{mota}. A proposição $x_{r,c,k}$ indica que a célula $(r,c)$ contém $k$. Os três índices variam de 1 a 4 e definem 64 variáveis booleanas.
+
+Cada grupo de quatro variáveis exige uma disjunção de existência e seis exclusões de pares. R1 agrupa valores por célula. R2, R3 e R4 agrupam posições por número em cada linha, coluna e bloco $2\times2$. As quatro famílias geram $4\cdot16\cdot7=448$ cláusulas estruturais. R5 acrescenta uma cláusula unitária por pista. Esta separação permite medir o efeito de cada pista retirada.
+
+\newpage
+\section{Métodos e protocolo experimental}
+\subsection{Inferência sobre a mesma base}
+A \m{Logic Tensor Network} (LTN) atribui um grau de verdade $p=\sigma(z)$ a cada proposição. Implementamos os operadores diferenciáveis em PyTorch \cite{ltn}. Como o domínio é fixo, \texttt{compute\_R1} avalia os quatro candidatos e os seis pares por célula com o mesmo operador de unicidade de R2--R4, sem depender do pacote \texttt{ltn}. Em cada grupo, a existência vale $1-\prod_j(1-p_j)$ e a exclusão de cada par vale $1-p_i p_j$. Combinamos a existência com a satisfação agregada dos pares por produto. Para $n$ graus, o agregador aproxima $1-\sqrt{\frac{1}{n}\sum_{j=1}^n (1-p_j)^2}$ e também combina os grupos e as quatro famílias. A perda é
+\[
+  \mathcal L=1-\operatorname{SatAgg}(R_1,R_2,R_3,R_4)
+   +10\sum_{(r,c,k)\in R_5}(1-p_{r,c,k})^2.
+\]
+Adam realiza até 180 atualizações com taxa 0,08. A cada passo, escolhemos o maior grau por célula e restauramos as pistas. Guardamos a grade com menos violações, com desempate pela menor perda. Paramos na primeira solução válida.
+
+Na \m{Logical Boltzmann Machine} (LBM), usamos a energia lógica do enunciado, sem treinar uma camada oculta. Cada produto vale um se e somente se a cláusula for falsa. À temperatura $\tau$, a distribuição condicional às pistas favorece estados de baixa energia \cite{tran}.
+\[
+ E(x)=10\sum_i\prod_{\ell\in C_i}\bigl(1-\operatorname{val}_x(\ell)\bigr),
+ \qquad P_\tau(x\mid\text{pistas})\propto \exp\bigl(-E(x)/\tau\bigr).
+\]
+Fixamos todos os bits das pistas ativas. Cada proposta escolhe uma célula livre e inverte um bit ou, com probabilidade 0,75, dois bits distintos. A proposta é simétrica. O critério de Metropolis--Hastings aceita aumentos de energia com probabilidade $\exp(-\Delta E/\tau)$ e os demais movimentos com probabilidade um. No \m{simulated annealing}, a temperatura decresce geometricamente de 5 a 2. Usamos até três cadeias de 20.000 propostas, com parada em energia zero.
+
+\subsection{Reparo e desenho experimental}
+O laço MaxSAT mantém R1--R4 e só relaxa pistas em cláusulas falsas. \m{Degree} maximiza o número desses conflitos, \m{random} sorteia uniformemente e \m{greedy} executa o método de origem para cada possível retirada. No último caso, vence a grade com menos violações ativas. Em empate, preferimos menos violações originais e depois a ordem das coordenadas. As candidatas usam a mesma semente e a melhor proposta é reutilizada. O limite é de três retiradas, uma por rodada.
+
+Geramos 30 tabuleiros consistentes com semente 2026. Há dez por nível, com 9 a 11, 6 a 8 e 4 a 5 pistas. A enumeração das 288 grades válidas identificou 18 entradas de solução única. Os oito métodos usaram as sementes 0, 1 e 2 em cada tabuleiro, totalizando 720 execuções. Os seis exemplos do professor receberam outras 144. Cronometramos em CPU após aquecimento, com uma thread do PyTorch, incluindo os testes das candidatas. A enumeração serviu à auditoria. Usamos o ChatGPT como apoio à implementação, à análise e à redação \cite{openai}.
+
+\newpage
+\section{Resultados e discussão}
+O LBM resolveu 89 das 90 tentativas com as pistas originais, contra 75 do LTN. A diferença concentrou-se no nível difícil, com 29 e 18 êxitos, respectivamente. A Tabela~\ref{tab:geral} distingue a validade na base ativa, após eventuais retiradas, da validade na entrada original.
+
+\begin{table}[!ht]
+\centering
+\caption{Êxitos ativos por nível (30 tentativas) e totais por método (90 tentativas). Tempo, iterações, violações ativas e reparos são médias.}\label{tab:geral}
+\small\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Método & F & M & D & Ativa & Original & ms & Iterações & Viol. & Reparos\\
+\midrule
+LTN &30&27&18&75&75&70,76&43,9&0,933&0,000\\
+LBM &30&30&29&89&89&11,18&3.957,3&0,044&0,000\\
+\midrule
+LTN + \m{degree} &30&29&28&87&82&122,26&76,0&0,178&0,278\\
+LTN + \m{random} &30&29&27&86&78&127,10&78,9&0,222&0,289\\
+LTN + \m{greedy} &30&30&30&90&82&142,33&88,4&0,000&0,211\\
+\midrule
+LBM + \m{degree} &30&30&30&90&89&14,36&4.426,7&0,000&0,011\\
+LBM + \m{random} &30&30&30&90&89&14,58&4.187,2&0,000&0,011\\
+LBM + \m{greedy} &30&30&30&90&89&14,32&4.656,6&0,000&0,011\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparação direta LTN × LBM}
+\question{1. As grades finais foram idênticas?}Houve 57 pares idênticos em 90. Em 18 dos 75 sucessos conjuntos, as grades diferiram. A Tabela~\ref{tab:pares} inclui as falhas e mostra quantas das 16 posições diferem em cada semente. Os IDs começam em zero.
+
+\begin{table}[!ht]
+\centering
+\caption{Células diferentes por tabuleiro e semente. O asterisco indica falha apenas do LTN e a cruz indica falha de ambos. Sem marca, os dois acertaram.}\label{tab:pares}
+\small\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}crrr@{\hskip 1.6em}crrr@{\hskip 1.6em}crrr@{}}
+\toprule
+\multicolumn{4}{c}{Fácil}&\multicolumn{4}{c}{Médio}&\multicolumn{4}{c}{Difícil}\\
+\cmidrule(lr){1-4}\cmidrule(lr){5-8}\cmidrule(lr){9-12}
+ID & $s_0$ & $s_1$ & $s_2$ & ID & $s_0$ & $s_1$ & $s_2$ & ID & $s_0$ & $s_1$ & $s_2$\\
+\midrule
+0 & 0 & 0 & 0 & 10 & 0 & \bad{6} & 0 & 20 & \bad{4} & \bad{3} & 0\\
+1 & 0 & 0 & 0 & 11 & 4 & 0 & 4 & 21 & 4 & 0 & 0\\
+2 & 0 & 0 & 0 & 12 & 0 & 0 & 0 & 22 & 0 & 0 & \bad{9}\\
+3 & 0 & 0 & 0 & 13 & 0 & \bad{6} & 0 & 23 & \bad{7} & \bad{10} & 4\\
+4 & 0 & 0 & 0 & 14 & 7 & 0 & 4 & 24 & \fail{11} & \bad{9} & \bad{4}\\
+5 & 0 & 0 & 0 & 15 & 0 & 0 & 0 & 25 & 8 & 4 & 0\\
+6 & 0 & 0 & 0 & 16 & 0 & 4 & 4 & 26 & 0 & 8 & 7\\
+7 & 0 & 0 & 0 & 17 & 0 & 4 & 4 & 27 & \bad{2} & \bad{3} & 0\\
+8 & 0 & 0 & 0 & 18 & 0 & 0 & \bad{2} & 28 & 4 & 4 & 8\\
+9 & 0 & 0 & 0 & 19 & 0 & 0 & 0 & 29 & \bad{2} & \bad{5} & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Na semente 0, os dois métodos acertaram 25 tabuleiros em comum e coincidiram em 20. As cinco divergências válidas ocorreram nos IDs 11, 14, 21, 25 e 28. No ID 11, por exemplo, as posições das linhas 1 e 4 nas colunas 3 e 4 mudaram. A enumeração confirmou que as duas grades são exatamente as duas soluções possíveis dessa entrada.
+
+\newpage
+\question{2. Qual método convergiu primeiro?}Nos 75 pares em que ambos resolveram, o LBM foi mais rápido em 68, com média de 8,46 ms contra 27,75 ms do LTN. Essa vantagem média ocorreu nos três níveis. A Tabela~\ref{tab:tempo} separa duração de todas as tentativas e tempo de convergência nos pares válidos, evitando contar o esgotamento do orçamento como convergência.
+
+\begin{table}[!ht]
+\centering
+\caption{Tempo médio (ms) e frequência de convergência mais rápida do LBM.}\label{tab:tempo}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Todas as tentativas}&\multicolumn{2}{c}{Sucesso conjunto}& LBM primeiro\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Nível & LTN & LBM & LTN & LBM & em pares válidos\\
+\midrule
+Fácil &15,29&3,07&15,29&3,07&30/30\\
+Médio &57,26&12,29&32,25&13,09&22/27\\
+Difícil &139,73&18,17&41,78&10,48&16/18\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Entre os sucessos de cada método, o LTN consumiu 16,71 atualizações em média e o LBM fez 3.327,65 propostas. O LTN diferencia todas as famílias em cada atualização. O LBM atualiza contagens por máscaras de bits. O custo de uma iteração difere entre os métodos.
+
+\question{3. Quão estáveis foram as respostas?}Em três sementes, o LTN mudou a saída em 17 tabuleiros e o LBM em 11. Houve soluções válidas distintas em nove e dez tabuleiros, respectivamente. A validade oscilou em oito entradas do LTN e em uma do LBM. Calculamos a variância amostral das três medidas de cada tabuleiro, com divisor dois, e tiramos a média sobre os 30 tabuleiros. Para LTN e LBM, respectivamente, obtivemos 0,00586233 e 0,00053674 s$^2$ para o tempo e 2,9333 e 0,1778 para o número de violações residuais.
+
+\question{4. A qualidade e as falhas coincidiram?}Os 75 pares de sucesso conjunto satisfizeram integralmente R1--R5. Houve 14 sucessos exclusivos do LBM. A única falha simultânea ocorreu no ID 24, semente 0. A entrada tem solução única, encontrada pelo LBM com as sementes 1 e 2. A Tabela~\ref{tab:matrix} resume a concordância.
+
+\begin{table}[!ht]
+\centering
+\caption{Concordância nas três sementes, com a semente 0 entre parênteses.}\label{tab:matrix}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& LBM válido & LBM inválido & Total\\
+\midrule
+LTN válido &75 (25)&0 (0)&75 (25)\\
+LTN inválido &14 (4)&1 (1)&15 (5)\\
+Total &89 (29)&1 (1)&90 (30)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\question{5. Quais regras falharam?}O LTN acumulou 26 violações de linha (R2), 40 de coluna (R3) e 18 de bloco (R4). O máximo local por célula garante R1, mas pode conflitar com máximos de outras posições. R5 é preservada na saída. O LBM teve quatro violações de R3, tanto nos bits quanto na grade decodificada, e zero nas demais famílias. Um único fracasso é insuficiente para inferir uma tendência geral a errar colunas.
+
+\newpage
+\subsection{Sensibilidade do LBM e geração de grades}
+Com duas cadeias de 4.000 propostas e temperatura final 0,05, o LBM resolveu 35/90 tentativas com pistas livres e 57/90 com pistas fixas. Mantendo as pistas fixas e elevando a temperatura final a 2, obteve 69/90. Com três cadeias de 20.000, chegou a 89/90. Para um acréscimo de uma violação, a probabilidade de aceitação no passo final passou de $e^{-200}$ a $e^{-5}$. O aumento do orçamento também tornou o resfriamento por passo mais lento.
+
+O LBM é generativo porque define probabilidades sobre configurações e pode gerar grades mesmo sem pistas. Na entrada vazia, as sementes 0, 1 e 2 produziram três grades distintas com energia zero após 500, 2.501 e 27.930 propostas. O resfriamento e a seleção do melhor estado não asseguram uma amostra uniforme das 288 possibilidades.
+
+\subsection{Quando o reparo muda o problema}
+Se apenas apagarmos uma célula $c$ e contarmos as cláusulas definitivamente falsas, as $d(c)$ violações que a mencionam passam a ser indeterminadas. O total cai de $V$ para $V-d(c)$. Minimizar essa expressão equivale a maximizar o grau. Ao executar o solver para cada candidata, o \m{greedy} permite que outras posições mudem. Em sete das 15 falhas iniciais do LTN, sua primeira escolha diferiu da de \m{degree}.
+
+\begin{figure}[!ht]
+\centering
+\small
+\begin{tabular}{@{}ccc@{}}
+\grid{2&$\cdot$&1&$\cdot$}{$\cdot$&$\cdot$&$\cdot$&$\cdot$}{$\cdot$&$\cdot$&4&2}{$\cdot$&$\cdot$&$\cdot$&1}
+&
+\grid{2&1&\textbf{1}&3}{3&4&2&4}{1&3&4&2}{4&2&3&1}
+&
+\grid{\textbf{3}&2&1&4}{4&1&2&3}{1&3&4&2}{2&4&3&1}\\[4pt]
+Entrada 29 & Retirada de $(1,3)$ & Retirada de $(1,1)$\\
+Cinco pistas & Quatro violações & Zero violações ativas\\
+\end{tabular}
+\caption{LTN na semente 0. O grau favorece $(1,3)$. O reparo guloso seleciona $(1,1)$, mas a grade resultante troca o 2 original por 3.}\label{fig:example}
+\end{figure}
+
+Na Figura~\ref{fig:example}, a inferência inicial consumiu 180 passos. Os ensaios custaram 180 e 38 passos, totalizando 398. Em contraste, no ID 23, \m{degree} retirou as pistas $(3,1)$ e $(4,4)$, e a contagem caiu de oito para quatro e depois para zero. A solução recuperou ambas as pistas. O arquivo \texttt{docs/ANALISE.md} detalha esses casos e outros três rastros.
+
+Nas 90 tentativas do LTN, \m{greedy} e \m{degree} chegaram a 82 soluções originais, sete a mais do que o LTN direto. O primeiro fez 19 retiradas e 130 chamadas, contra 25 retiradas e 115 chamadas do segundo. O método guloso retirou menos pistas, mas exigiu mais inferências. Com o LBM, o reparo resolveu a única falha apenas na base relaxada.
+
+Nos exemplos 2 e 4 de \texttt{sample\_boards.csv}, nenhuma das 288 grades respeita todas as pistas. Basta alterar uma pista, com seis e doze grades ótimas, respectivamente. No exemplo 2, o LTN com \m{greedy} passou de 12 violações a zero após retirar o 3 de $(4,3)$. No exemplo 4, o LBM com \m{random} passou de oito a zero ao retirar o 4 da mesma posição. Cada heurística com LBM atingiu o ótimo em seis de seis ensaios. Com LTN, \m{degree}, \m{random} e \m{greedy} atingiram o ótimo em dois, cinco e seis ensaios.
+
+\newpage
+\section{Estratégias de raciocínio e extensão 9×9}
+Na propagação unitária, uma cláusula força seu último literal se todos os demais forem falsos. Registramos a justificativa de cada atribuição. Em separado, essa estratégia completou 18 tabuleiros, deixou 12 indeterminados e demonstrou contradições nos exemplos 2 e 4 do professor. As deduções não alimentaram os métodos diretos.
+
+Na extensão 9×9 há 729 variáveis e blocos $3\times3$. Cada família contém 81 grupos de nove posições, com uma disjunção e 36 exclusões por grupo. Resultam $4\cdot81\cdot37=11.988$ cláusulas estruturais, além das pistas. Usamos a mesma solução de referência para retirar 1, 20 e 40 valores em posições aninhadas, sorteadas com semente 2026. Incluímos também uma grade clássica com 30 pistas.
+
+\begin{table}[!ht]
+\centering
+\caption{Extensão 9×9. Êxitos nas sementes 0, 1 e 2, com os mesmos limites do 4×4. A propagação é determinística e foi avaliada separadamente.}\label{tab:bonus}
+\small
+\begin{tabular}{@{}rrrrl@{}}
+\toprule
+Vazias & Pistas & LTN & LBM & Propagação unitária\\
+\midrule
+1&80&3/3&3/3&Grade completa\\
+20&61&2/3&3/3&Grade completa\\
+40&41&1/3&0/3&Dez posições indeterminadas\\
+51&30&0/3&0/3&Grade completa\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A Tabela~\ref{tab:bonus} mostra que a quantidade de pistas não determina a facilidade de dedução. A de 30 pistas foi resolvida por implicações locais e a de 41 ficou incompleta. Na clássica, o LTN terminou com 24, 14 e 12 conflitos e o LBM com 24, 18 e 34. Quatro grades não permitem estimar o desempenho em novos problemas 9×9.
+
+\section{Conclusão}
+O LBM resolveu mais entradas e teve menor tempo médio nos pares válidos. No tabuleiro 24 da base principal, mudar a semente preservou as pistas que o reparo alterou. Para avaliar o ajuste, geramos 30 novos tabuleiros com a semente 777 e repetimos as três execuções por grade, sem alterar os parâmetros. O LBM resolveu 88 de 90 tentativas e o LTN, 75. A vantagem se manteve em novas entradas do mesmo gerador. O projeto inclui cinco rastros e 22 testes automatizados.
+
+\renewcommand{\refname}{Referências consultadas}
+\begin{thebibliography}{9}
+\bibitem[Badreddine et al. 2022]{ltn}
+Badreddine, S., d'Avila Garcez, A., Serafini, L. e Spranger, M. (2022).
+\href{https://doi.org/10.1016/j.artint.2021.103649}{Logic Tensor Networks}. \textit{Artificial Intelligence}, 303, 103649.
+\bibitem[Mota 2026]{mota}
+Mota, E. (2026). \textit{Trabalho 3 -- Raciocínio em NeSy AI: Sudoku 4×4 com LTN, LBM e MaxSAT}. Fundamentos de IA, IComp/UFAM.
+\bibitem[OpenAI 2026]{openai}
+OpenAI (2026). \href{https://chatgpt.com/}{\textit{ChatGPT}}. Apoio à implementação, aos testes, à análise e à redação.
+\bibitem[Tran et al. 2026]{tran}
+Tran, S., Mota, E. e d'Avila Garcez, A. (2026).
+\href{https://doi.org/10.1002/9781394302406.ch02}{Reasoning in Neurosymbolic AI}. Em \textit{Neurosymbolic AI: Foundations and Applications}, cap. 2, seção 2.3.4, “Logical Boltzmann Machines”. Wiley.
+\end{thebibliography}
+\end{document}

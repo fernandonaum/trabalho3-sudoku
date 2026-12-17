@@ -1,0 +1,19 @@
+Ambiente das medições arquivadas
+Linux x86_64, AMD EPYC 9V74 80-Core Processor
+Python 3.12.16
+PyTorch 2.15.0+cpu (torch.set_num_threads(1))
+NumPy 2.3.5
+pandas 2.2.3
+Relógio de parede: time.perf_counter, em segundos, após aquecimento no 4x4.
+O tempo inclui a inferência e o laço de reparo, inclusive as tentativas descartadas.
+A verificação final das métricas do CSV ocorre fora da janela medida.
+Geração de dados: 2026. Sementes de execução: 0, 1, 2.
+LTN: Adam, lr=0.08, lambda_prefilled=10, max_iter=180.
+LBM: lambda=10, 3 cadeias de até 20000 propostas, tau_init=5, tau_final=2, pistas fixas.
+MaxSAT: uma pista por rodada, máximo de três retiradas, timeout de 120 s por execução.
+Comandos completos no README.md, seção Reprodução dos resultados.
+
+Validação complementar em 30 entradas geradas com semente 777.
+Métodos diretos, sem reparo, parâmetros mantidos, sementes de execução 0, 1 e 2.
+Comando: python -m sudoku.validation
+Os dados e resultados ficam em data/validacao_777/ e results/validacao_777/.
