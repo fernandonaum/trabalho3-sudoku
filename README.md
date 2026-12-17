@@ -1,6 +1,6 @@
 # Sudoku 4×4 com LTN, LBM e reparo MaxSAT
 
-**Equipe 5 · Fundamentos de IA · IComp/UFAM · 2026**  
+**Fundamentos de IA · IComp/UFAM · 2026**  
 Professor Edjard Mota
 
 [Relatório SBC](relatorio.pdf) · [Análise e rastros](docs/ANALISE.md) · [Enunciado](ENUNCIADO.pdf) · [Estratégias](docs/estrategias_raciocinio.md) · [Sudoku 9×9](sudoku_9x9/README.md)

@@ -1,6 +1,6 @@
 # Análise experimental do Sudoku 4×4
 
-**Equipe 5 · Fundamentos de IA · IComp/UFAM · 2026**  
+**Fundamentos de IA · IComp/UFAM · 2026**  
 Professor Edjard Mota  
 [Repositório da equipe](https://github.com/ultrasomi/trabalho3-sudoku) · [Enunciado](../ENUNCIADO.pdf) · [Relatório SBC](../relatorio.pdf) · [Dados das execuções](../results/results.csv)
 
