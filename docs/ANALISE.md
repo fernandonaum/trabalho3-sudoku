@@ -2,7 +2,7 @@
 
 **Equipe 5 · Fundamentos de IA · IComp/UFAM · 2026**  
 Professor Edjard Mota  
-[Repositório da equipe](../) · [Enunciado](../ENUNCIADO.pdf) · [Relatório SBC](../relatorio.pdf) · [Dados das execuções](../results/results.csv)
+[Repositório da equipe](https://github.com/ultrasomi/trabalho3-sudoku) · [Enunciado](../ENUNCIADO.pdf) · [Relatório SBC](../relatorio.pdf) · [Dados das execuções](../results/results.csv)
 
 | Seção | Autoria |
 | --- | --- |
