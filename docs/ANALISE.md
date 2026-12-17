@@ -6,11 +6,11 @@ Professor Edjard Mota
 
 | Seção | Autoria |
 | --- | --- |
-| 1. Modelagem | Fernando Naum Santos Batista |
-| 2. Protocolo e resultados | Gabriel Lucas Araújo Matos e Gilson Almeida Martins Filho |
-| 3. Comparação e discussão | Guilherme Paiva Orlando |
-| 4. Rastros de resolução | Luis Felipe Ferreira Cavalcante |
-| 5. Referências consultadas e 6. Estratégias, extensão e conclusão | Yuri Garcia e Silva |
+| 1. Modelagem | Luis Felipe Ferreira Cavalcante |
+| 2. Protocolo e resultados | Guilherme Paiva Orlando e Gilson Almeida Martins Filho |
+| 3. Comparação e discussão | Guilherme Paiva Orlando e Gabriel Lucas Araújo Matos |
+| 4. Rastros de resolução | Yuri Garcia e Silva e Gilson Almeida Martins Filho |
+| 5. Referências consultadas e 6. Estratégias, extensão e conclusão | Fernando Naum Santos Batista |
 
 ## 1. Modelagem
 

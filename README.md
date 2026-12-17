@@ -9,11 +9,11 @@ Professor Edjard Mota
 
 | Integrante | Seção da análise |
 | --- | --- |
-| Fernando Naum Santos Batista | 1. Modelagem |
-| Gabriel Lucas Araújo Matos e Gilson Almeida Martins Filho | 2. Protocolo e resultados |
-| Guilherme Paiva Orlando | 3. Comparação e discussão |
-| Luis Felipe Ferreira Cavalcante | 4. Rastros de resolução |
-| Yuri Garcia e Silva | 5. Referências consultadas e 6. Estratégias, extensão e conclusão |
+| Luis Felipe Ferreira Cavalcante | 1. Modelagem |
+| Guilherme Paiva Orlando e Gilson Almeida Martins Filho | 2. Protocolo e resultados |
+| Guilherme Paiva Orlando e Gabriel Lucas Araújo Matos | 3. Comparação e discussão |
+| Yuri Garcia e Silva e Gilson Almeida Martins Filho | 4. Rastros de resolução |
+| Fernando Naum Santos Batista | 5. Referências consultadas e 6. Estratégias, extensão e conclusão |
 
 ## Instalação e testes
 
