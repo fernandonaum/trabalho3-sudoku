@@ -1,15 +1,15 @@
-# Análise experimental do Sudoku 4×4
+# Análise experimental do Sudoku 4×4 e 9×9
 
 **Fundamentos de IA · IComp/UFAM · 2026**  
 Professor Edjard Mota  
-[Repositório da equipe](https://github.com/ultrasomi/trabalho3-sudoku) · [Enunciado](../ENUNCIADO.pdf) · [Relatório SBC](../relatorio.pdf) · [Dados das execuções](../results/results.csv)
+[Repositório da equipe](https://github.com/fernandonaum/trabalho3-sudoku) · [Enunciado](../ENUNCIADO.pdf) · [Relatório SBC](../relatorio.pdf) · [Paper](../paper.pdf) · [Experimentos](../experiments/README.md) · [Dados das execuções](../results/results.csv)
 
 | Seção | Autoria |
 | --- | --- |
 | 1. Modelagem | Luis Felipe Ferreira Cavalcante |
-| 2. Protocolo e resultados | Guilherme Paiva Orlando e Gilson Almeida Martins Filho |
-| 3. Comparação e discussão | Guilherme Paiva Orlando e Gabriel Lucas Araújo Matos |
-| 4. Rastros de resolução | Yuri Garcia e Silva e Gilson Almeida Martins Filho |
+| 2. Protocolo e resultados | Gilson Almeida Martins Filho e Guilherme Paiva Orlando |
+| 3. Comparação e discussão | Gabriel Lucas Araújo Matos e Guilherme Paiva Orlando |
+| 4. Rastros de resolução | Gilson Almeida Martins Filho e Yuri Garcia e Silva |
 | 5. Referências consultadas e 6. Estratégias, extensão e conclusão | Fernando Naum Santos Batista |
 
 ## 1. Modelagem
@@ -46,7 +46,7 @@ A cada rodada, o algoritmo retira uma pista, reconstrói R5 e executa o método 
 
 O arquivo [benchmark.csv](../data/benchmark.csv) contém 30 instâncias distintas e consistentes. Foram geradas com semente 2026, ocultando valores de grades válidas. A contagem de pistas define três níveis operacionais com dez instâncias cada. Há 9 a 11 pistas no fácil, 6 a 8 no médio e 4 ou 5 no difícil. A enumeração independente das 288 grades 4×4 encontrou 18 instâncias com solução única e 12 com várias. Todas as grades fáceis têm solução única. As médias admitem de uma a três soluções e as difíceis, de uma a seis. Uma entrada com menos pistas pode admitir mais saídas corretas. O rótulo de dificuldade mede apenas a quantidade de informação inicial.
 
-Combinamos os dois métodos diretos e os seis métodos com reparo com as sementes 0, 1 e 2. São 720 execuções principais e 90 pares para a comparação direta. A semente numérica de cada par é a mesma, embora PyTorch e NumPy gerem sequências distintas. Os seis exemplos do professor receberam o mesmo protocolo em uma bateria separada de 144 execuções. Nenhum método recebe respostas da enumeração ou da propagação unitária. Os dados de auditoria só entram na análise.
+Combinamos os dois métodos diretos e os seis métodos com reparo com as sementes 0, 1 e 2. São 720 execuções principais e 90 pares para a comparação direta. A semente numérica de cada par é a mesma, embora PyTorch e NumPy gerem sequências distintas. Os seis exemplos do professor receberam o mesmo protocolo em uma bateria separada de 144 execuções. Nessas duas baterias, os métodos não recebem deduções da propagação unitária. A seção 6 compara as variantes com e sem pré-processamento em um experimento separado. A enumeração serve apenas à auditoria.
 
 O LTN dispõe de 180 atualizações de Adam, com taxa 0,08. O LBM realiza até três cadeias de 20.000 propostas, com temperatura de 5 a 2. A primeira grade válida encerra o LTN. A energia zero encerra o LBM. A aferição usa `perf_counter`, em CPU, após aquecimento e com uma thread do PyTorch. A duração inclui as chamadas de avaliação do `greedy`. O limite de 120 segundos por execução não foi atingido. O [ambiente](../results/environment.txt) e as [instruções](../README.md) permitem repetir a bateria.
 
@@ -147,6 +147,8 @@ Repetimos os mesmos 90 pares por configuração. A [ablação](../results/lbm_ab
 Uma proposta que cria uma violação adicional custa dez unidades de energia. A aceitação no último passo vale $e^{-200}$ com temperatura 0,05 e $e^{-5}$ com temperatura 2. A segunda ainda permite sair de certos mínimos locais. O aumento do orçamento também muda a velocidade de resfriamento por proposta. A passagem de 69 a 89 acertos reúne a mudança no comprimento das cadeias e na quantidade de tentativas. Os efeitos individuais desses dois fatores não foram isolados. A parada antecipada explica por que o orçamento máximo de 60.000 propostas resulta em uma média menor que 4.000.
 
 ## 3. Comparação e discussão
+
+<a id="pares"></a>
 
 ### 3.1 Comparação direta LTN × LBM
 
@@ -423,7 +425,13 @@ Badreddine, S., d’Avila Garcez, A., Serafini, L. e Spranger, M. (2022). [Logic
 
 Cai, S. e Lei, Z. (2020). [Old techniques in new ways: Clause weighting, unit propagation and hybridization for maximum satisfiability](https://doi.org/10.1016/j.artint.2020.103354). *Artificial Intelligence*, 287, 103354.
 
+Davis, M., Logemann, G. e Loveland, D. (1962). [A machine program for theorem-proving](https://doi.org/10.1145/368273.368557). *Communications of the ACM*, 5(7), 394–397.
+
+Davis, M. e Putnam, H. (1960). [A computing procedure for quantification theory](https://doi.org/10.1145/321033.321034). *Journal of the ACM*, 7(3), 201–215.
+
 Dechter, R. (2003). [Constraint Processing](https://www.sciencedirect.com/book/monograph/9781558608900/constraint-processing). Morgan Kaufmann.
+
+Lynce, I. e Ouaknine, J. (2006). [Sudoku as a SAT problem](https://sat.inesc-id.pt/~ines/publications/aimath06.pdf). *International Symposium on Artificial Intelligence and Mathematics*.
 
 Morris, P. (1993). [The Breakout Method for Escaping from Local Minima](https://cdn.aaai.org/AAAI/1993/AAAI93-007.pdf). *Proceedings of the Eleventh National Conference on Artificial Intelligence*, AAAI Press.
 
@@ -435,35 +443,96 @@ Tran, S., Mota, E. e d’Avila Garcez, A. (2026). [Reasoning in Neurosymbolic AI
 
 ### 5.2 Uso de modelos de linguagem
 
-**ChatGPT (OpenAI).** Usado como apoio à implementação e à revisão do código, à elaboração de testes, à análise dos resultados e à redação da documentação e do relatório. Os valores das tabelas foram obtidos pela execução dos programas e podem ser conferidos nos arquivos de resultados.
+**ChatGPT (OpenAI).** Usado como apoio à implementação e à revisão do código, à elaboração de testes, à análise dos resultados e à redação da documentação e do relatório e à tradução do artigo. Os valores das tabelas foram obtidos pela execução dos programas e podem ser conferidos nos arquivos de resultados.
 
 ## 6. Estratégias, extensão e conclusão
 
 ### 6.1 O que pode ser provado antes da busca
 
-A [propagação unitária](estrategias_raciocinio.md) constitui um experimento independente. Quando todos os literais de uma cláusula menos um estão falsos, o último precisa ser verdadeiro. O programa guarda a cláusula que justifica cada dedução. Se uma cláusula ficar inteiramente falsa, a sequência fornece uma prova de contradição. Se ainda houver células vazias no ponto fixo, o resultado permanece indeterminado.
+A [propagação unitária](estrategias_raciocinio.md) aplica a regra da cláusula unitária de Davis e Putnam (1960). Se uma cláusula contém só um literal sem valor e todos os demais são falsos, qualquer solução deve satisfazer o literal restante. O programa registra cada dedução e sua cláusula de origem. A operação se repete até não produzir novas atribuições ou encontrar uma cláusula inteiramente falsa.
 
-A estratégia completou 18 instâncias principais e deixou 12 indeterminadas. A enumeração confirmou que as 18 tinham solução única e que as outras 12 admitiam mais de uma. Essa coincidência na amostra não transforma a propagação unitária em teste geral de unicidade. Em A2 e A4, as contradições surgiram nas cláusulas 354 e 375. Os testes reconstroem cada passo até a contradição, permitindo conferir a justificativa sem depender da ordem aleatória de um solver.
+A pista 3 em (2,1) de A2 ilustra a regra. Se $a=x_{1,2,3}$ e $b=x_{2,1,3}$, a cláusula 354 proíbe dois números 3 no bloco superior esquerdo. Dado $b$, a cláusula $\neg a\lor\neg b$ implica $\neg a$. Uma cláusula de existência pode então ficar com apenas uma casa disponível. A força dessas deduções depende da codificação escolhida, como discutem Lynce e Ouaknine (2006).
+
+Se $F$ representa as regras e as pistas, cada dedução na raiz preserva todos os modelos de $F$. Para a conjunção $U$ dos literais deduzidos, vale $F\land U\equiv F$. Por isso podemos tratar cada dígito deduzido como pista adicional. Em A2 e A4, uma contradição surge após 42 atribuições por grade, nas cláusulas 354 e 375, respectivamente. Os [rastros](../results/propagation.json) permitem reconstituir as justificativas. Quando o ponto fixo deixa casas vazias sem conflito, a satisfatibilidade permanece em aberto.
+
+#### Efeito na busca DPLL
+
+Comparamos três variantes de busca com retrocesso cronológico (Davis, Logemann e Loveland, 1962). Todas seguem a ordem de linha, coluna e dígito e tentam verdadeiro antes de falso. A busca básica detecta apenas cláusulas falsas. O segundo controle fixa inicialmente todos os bits de cada casa dada. O DPLL com PU aplica a regra até o ponto fixo em cada nó. Uma decisão equivale a um valor tentado em uma ramificação. Atribuições forçadas ficam fora dessa contagem.
+
+| Conjunto | Grades | Básica | Pistas fixas | DPLL com PU |
+| --- | ---: | ---: | ---: | ---: |
+| 4×4 principal | 30 | 7.472 | 2.053 | 17 |
+| 4×4 adicional | 6 | 2.670 | 481 | 1 |
+| 9×9 com máscaras | 33 | 117.537 | 25.535 | 143 |
+| 9×9 clássico | 1 | 20.000* | 20.000* | 0 |
+
+\* Limite atingido sem veredito. A grade clássica fica fora dos percentuais de redução.
+
+A PU evitou 99,77% das decisões em comparação com a busca básica no conjunto principal. Mesmo em relação ao controle com pistas fixas, a redução foi de 99,17% no 4×4 e 99,44% nas 33 máscaras 9×9. Os [registros das 210 buscas](../results/article/dpll.csv) medem o efeito sobre as ramificações. Examinar as cláusulas também tem custo, de modo que o percentual de decisões evitadas não equivale à economia de tempo.
+
+#### Pré-processamento 4×4
+
+No [ensaio pareado](../results/article/pairs4.csv), aplicamos a PU uma vez, antes da inferência. As 18 grades que ela completou tinham solução única. As outras 12 tinham mais de uma solução. Para cada par de grade e semente, mantivemos os limites do método e verificamos as respostas contra todas as pistas originais.
+
+| Método | Condição | Fácil | Médio | Difícil | Total | Tempo médio (ms) | Passos médios |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LTN | Sem PU | 30 | 27 | 18 | 75/90 | 72,64 | 43,9 |
+| LTN | Com PU | 30 | 28 | 27 | 85/90 | 27,05 | 15,1 |
+| LBM | Sem PU | 30 | 30 | 29 | 89/90 | 12,11 | 3.957,3 |
+| LBM | Com PU | 30 | 30 | 30 | 90/90 | 4,19 | 541,9 |
+
+A [nova medição](../results/article/time4.csv) inclui o pré-processamento, quando aplicado. Após aquecimento, as 360 execuções foram embaralhadas com semente 2026. As médias caíram 62,8% no LTN e 65,4% no LBM. Sem PU, nos 75 acertos conjuntos, os tempos médios desta bateria foram 29,02 ms e 9,45 ms, respectivamente. As variâncias médias de tempo por grade foram 0,006129 e 0,000552 s². A seção 3.1 registra a cronometragem anterior do protocolo de reparo.
+
+No LTN, a PU converteu 14 falhas em acertos e quatro acertos em falhas. Oito dos dez acertos líquidos adicionais vieram de grades que a regra completou. Nas 12 restantes, o LTN passou de 29 para 31 acertos em 36 tentativas. O LBM acertou as 36 nas duas condições e recuperou a falha em B24, que a propagação resolveu sozinha.
+
+<a id="extensao-9x9"></a>
 
 ### 6.2 Extensão para 9×9
 
-A [extensão](../sudoku_9x9/README.md) possui 729 variáveis. Cada uma das quatro famílias contém 81 grupos, com uma disjunção de existência e 36 exclusões por grupo. São 2.997 cláusulas por família e 11.988 ao todo, além de R5. O módulo reutiliza o laço de reparo, passando a KB 9×9. As máscaras de contagem da LBM usam quatro planos binários para representar até nove literais verdadeiros.
+A [extensão](../sudoku_9x9/README.md) possui 729 variáveis e blocos 3×3. Cada família contém 81 grupos, com uma disjunção de existência e 36 exclusões por grupo. São 2.997 cláusulas por família e 11.988 ao todo, além de R5. O módulo reutiliza o laço de reparo com a KB 9×9. O estudo pareado desativa o reparo para isolar o efeito da PU.
 
-Três entradas removem 1, 20 e 40 valores da mesma solução, em posições aninhadas sorteadas com semente 2026. A quarta é uma grade clássica com 30 pistas. Os dois métodos diretos usaram os orçamentos do experimento 4×4, nas sementes 0, 1 e 2. A propagação é determinística e foi executada separadamente.
+#### Quatro entradas de referência
 
-| Células vazias | Pistas | LTN | LBM | Propagação unitária |
-| --- | --- | --- | --- | --- |
-| 1 | 80 | 3/3 | 3/3 | Completa |
-| 20 | 61 | 2/3 | 3/3 | Completa |
-| 40 | 41 | 1/3 | 0/3 | 10 vazias no ponto fixo |
-| 51, clássica | 30 | 0/3 | 0/3 | Completa |
+Três entradas removem 1, 20 e 40 valores da mesma solução, em posições aninhadas sorteadas com semente 2026. A quarta é uma grade clássica independente com 30 pistas. Os [24 ensaios diretos](../results/bonus_9x9.csv) usam as sementes 0, 1 e 2. Com PU, os dois métodos resolveram as quatro entradas em todas as sementes.
 
-O LTN conseguiu resolver uma vez a entrada com 40 vazias, embora tenha falhado em uma tentativa com apenas 20. O LBM resolveu a máscara de 20 vazias nas três sementes testadas, mas falhou nas máscaras mais esparsas. Na clássica, o LTN deixou 24, 14 e 12 violações. O LBM deixou 24, 18 e 34 depois da projeção. A propagação completou todas as 51 posições por implicações locais. Esse contraste mostra que o número de pistas, sozinho, não prevê a facilidade de inferência. As [24 medições](../results/bonus_9x9.csv) pertencem a quatro grades, o que limita a generalização.
+| Vazias | Pistas | LTN sem PU | LBM sem PU | Após a PU | Decisões DPLL com PU |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 1 | 80 | 3/3 | 3/3 | Completa | 0 |
+| 20 | 61 | 2/3 | 3/3 | Completa | 0 |
+| 40 | 41 | 1/3 | 0/3 | Restam 10 casas | 2 |
+| 51, clássica | 30 | 0/3 | 0/3 | Completa | 0 |
 
-### 6.3 Conclusão e reprodutibilidade
+Na clássica, o LTN direto deixou 24, 14 e 12 violações. O LBM deixou 24, 18 e 34 depois da projeção. A PU completou as 51 posições por implicações locais. Com 41 pistas, porém, deixou dez casas em aberto. O número de pistas, sozinho, não determina a facilidade de dedução.
 
-A configuração ajustada do LBM resolveu 89 dos 90 pares originais, contra 75 do LTN. O LBM também teve o menor tempo médio nos pares em que ambos acertaram. Os resultados dependem do orçamento e da parametrização. A configuração com propostas livres resolveu somente 35 pares. A bateria adicional da seção 3.5 manteve a vantagem em novas grades do mesmo gerador, com 88 acertos do LBM e 75 do LTN. Três repetições de uma grade compartilham a mesma estrutura e não equivalem a três novos tabuleiros.
+#### Varredura de 30 máscaras
 
-Para uma grade consistente com pistas confiáveis, o caso B24 favorece repetir a amostragem antes de alterar a entrada. Para uma grade contraditória, o objetivo muda. Em A2 e A4, o custo ótimo de uma pista foi atingido em todos os ensaios do LBM com reparo e do LTN com `greedy`. A reconstrução da KB original ao fim da execução permite distinguir esses dois usos do reparo.
+Para cada quantidade de casas vazias, sorteamos cinco máscaras da solução de referência. A tabela mostra a quantidade de grades completas pela PU, a média de valores acrescentados por grade e os acertos de cada método nas 15 tentativas de cada condição. Os limites continuam em 180 atualizações de Adam e três cadeias de até 20.000 propostas.
 
-A [suíte de 22 testes](../results/test_log.txt) cobre a KB, os operadores fuzzy, as atualizações incrementais de energia, a preservação dos bits das pistas, o custo do `greedy`, as contradições e a extensão. As instruções de reprodução estão no [README](../README.md). Os arquivos [agreement.csv](../results/agreement.csv), [exact_audit.csv](../results/samples/exact_audit.csv) e [propagation.json](../results/propagation.json) permitem conferir as comparações, o custo mínimo dos exemplos e as deduções.
+| Vazias | Completas pela PU | Dígitos deduzidos | LTN sem PU | LTN com PU | LBM sem PU | LBM com PU |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 5/5 | 10,0 | 15 | 15 | 15 | 15 |
+| 20 | 5/5 | 20,0 | 15 | 15 | 14 | 15 |
+| 30 | 4/5 | 29,2 | 10 | 14 | 4 | 15 |
+| 40 | 0/5 | 30,4 | 1 | 8 | 0 | 13 |
+| 50 | 0/5 | 22,0 | 0 | 0 | 0 | 4 |
+| 60 | 0/5 | 1,0 | 0 | 0 | 0 | 0 |
+
+Com 40 vazias, a PU deixou 9,6 casas em aberto em média. O LBM resolveu 13 das 15 tentativas após o pré-processamento. Com 60 vazias, a PU deduziu um dígito em média. Ambos os métodos falharam em todas as tentativas desse nível. O DPLL com PU resolveu as 34 entradas com 143 decisões, quatro conflitos e no máximo 27 decisões por grade.
+
+#### Quanto do ganho depende de dedução parcial?
+
+Os [408 registros 9×9](../results/article/pairs9.csv) reúnem 34 grades, três sementes, dois métodos e duas condições. A [busca independente por casas](../experiments/multiplicity.py) encontrou uma solução única em cada uma das 17 entradas completadas pela PU e pelo menos duas em cada uma das outras 17. O arquivo [multiplicity.csv](../results/article/multiplicity.csv) registra as soluções encontradas até a segunda. Em geral, uma instância com solução única ainda pode exigir busca.
+
+| Estado após a PU | Tentativas por condição | LTN sem PU | LTN com PU | LBM sem PU | LBM com PU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Completa | 51 | 43 | 51 | 39 | 51 |
+| Parcial | 51 | 4 | 13 | 0 | 23 |
+| Total | 102 | 47 | 64 | 39 | 74 |
+
+Dos 35 acertos adicionais do LBM, 23 vieram de grades que ainda exigiam amostragem. No LBM, cada dígito deduzido retira uma casa do conjunto de propostas. No LTN, altera a inicialização, acrescenta um termo à perda e fixa o dígito na saída. A equivalência lógica preserva as soluções possíveis sem garantir o sucesso de toda trajetória de otimização.
+
+### 6.3 Conclusão
+
+Com as pistas originais, o LBM ajustado alcançou 89/90 no 4×4 e 90/90 com PU. A validação em outras 30 grades produziu 88/90 sem PU. No 9×9, a PU inverteu a ordem de desempenho dos métodos. Ao agregar as três sementes por grade, houve melhora em 15 entradas do LBM e dez do LTN, com empate nas demais. Como 33 grades são máscaras da mesma solução, a conclusão se restringe às entradas e aos orçamentos avaliados.
+
+Em uma entrada consistente como B24, repetir a amostragem ou deduzir dígitos pode preservar pistas que o reparo alteraria. Em A2 e A4, a contradição exige alterar pelo menos uma pista. Nesses dois casos, o LBM com as três heurísticas e o LTN com `greedy` atingiram o custo mínimo em todos os ensaios. Distinguir a base original da ativa evita contar uma alteração indevida como solução da entrada recebida.

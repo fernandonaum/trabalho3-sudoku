@@ -1,15 +1,22 @@
 .venv/
 __pycache__/
 *.pyc
-out.csv
-*.pdf
-!ENUNCIADO.pdf
+.ruff_cache/
+.pytest_cache/
+.DS_Store
 
-!relatorio.pdf
+# Reexecuções locais
+/out/
+out.csv
+
+# PDFs entregues na raiz e arquivos auxiliares do LaTeX
+*.pdf
+!/ENUNCIADO.pdf
+!/relatorio.pdf
+!/paper.pdf
 *.aux
 *.log
 *.out
-.DS_Store
-docs/relatorio/relatorio.pdf
-.ruff_cache/
-.pytest_cache/
+*.synctex.gz
+*.fls
+*.fdb_latexmk

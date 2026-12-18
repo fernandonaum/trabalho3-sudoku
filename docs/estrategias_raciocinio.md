@@ -40,4 +40,11 @@ python -m sudoku.propagation
 python -m unittest tests.test_protocol.ProtocolTests.test_propagation_certificates -v
 ```
 
-A propagação é um experimento adicional. Seus resultados não inicializam a LTN, não restringem a LBM e não selecionam pistas para o MaxSAT. No teste 9×9, as regras deduziram todos os valores da entrada clássica de 30 pistas, mas deixaram dez células sem decisão em uma das grades de 41 pistas.
+## Como medir o trabalho evitado
+
+O comando acima registra apenas as deduções iniciais. O estudo dos artigos usa duas formas adicionais de aplicar a mesma regra.
+
+1. **Antes da inferência.** [paired.py](../experiments/paired.py) fornece as pistas originais e os valores positivos deduzidos ao LTN ou ao LBM. A comparação direta usa a mesma grade sem essas deduções. Em ambas as condições, a validação consulta a fórmula original.
+2. **Durante a busca.** [exact.py](../experiments/exact.py) mantém a ordem de escolha das variáveis, testa verdadeiro antes de falso e aplica PU até o ponto fixo em cada nó da variante com propagação. Contamos apenas os valores tentados por ramificação. Os outros dois controles detectam conflitos sem realizar novas deduções.
+
+A propagação não remove pistas. O estudo de reparo avalia separadamente quando relaxar uma pista produz uma solução válida apenas para a base ativa. As [medições pareadas](../results/article/) e o [guia experimental](../experiments/README.md) permitem verificar ambos os protocolos.

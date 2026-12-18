@@ -1,0 +1,236 @@
+\documentclass[12pt]{article}
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+
+\usepackage{amsmath,booktabs,array,graphicx,microtype,tikz}
+\usepackage[hidelinks,unicode]{hyperref}
+\raggedbottom
+\setlength{\emergencystretch}{1.65em}
+\setlength{\belowcaptionskip}{3pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\makeatletter
+\renewcommand{\@biblabel}[1]{}
+\makeatother
+\newcommand{\q}[1]{\par\noindent\textbf{#1}\enspace}
+\newcommand{\fou}{\mbox{4×4}}
+\newcommand{\nin}{\mbox{9×9}}
+\newcommand{\UP}{UP}
+\newcommand{\beforeafter}[2]{\mbox{#1\,$\to$\,#2}}
+\newcommand{\studyrepo}{\href{https://github.com/fernandonaum/trabalho3-sudoku}{\texttt{github.com/fernandonaum/trabalho3-sudoku}}}
+\definecolor{navy}{HTML}{20364F}
+\definecolor{teal}{HTML}{007971}
+\newcommand{\tabstart}[1]{\begin{center}\begin{minipage}{\linewidth}\centering\captionofmine{#1}\small}
+\newcommand{\tabend}{\end{minipage}\end{center}}
+\makeatletter
+\newcommand{\captionofmine}[1]{\def\@captype{table}\caption{#1}}
+\newcommand{\figcap}[1]{\def\@captype{figure}\caption{#1}}
+\makeatother
+\hypersetup{pdftitle={Neurosymbolic Reasoning in 4×4 and 9×9 Sudoku with LTN, LBM and MaxSAT — An Analysis of the Impact of Unit Propagation},pdfauthor={Fernando Naum Santos Batista, Gabriel Lucas Araújo Matos, Gilson Almeida Martins Filho, Guilherme Paiva Orlando, Luis Felipe Ferreira Cavalcante, Yuri Garcia e Silva}}
+\title{Neurosymbolic Reasoning in 4×4 and 9×9 Sudoku\\ with LTN, LBM and MaxSAT — An Analysis of\\ the Impact of Unit Propagation}
+\author{Fernando Naum Santos Batista\inst{1}, Gabriel Lucas Araújo Matos\inst{1},\\
+Gilson Almeida Martins Filho\inst{1}, Guilherme Paiva Orlando\inst{1},\\
+Luis Felipe Ferreira Cavalcante\inst{1}, Yuri Garcia e Silva\inst{1}}
+\address{Instituto de Computação -- Universidade Federal do Amazonas (UFAM)\\
+Manaus, AM, Brazil\\
+\footnotesize\studyrepo}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\selectlanguage{english}
+We measure how unit propagation affects Boolean search and neurosymbolic inference on 30 \fou{} and 34 \nin{} Sudoku puzzles. On the \fou{} set, it reduced branching decisions from 7,472 to 17. On \nin{} puzzles, it increased successful runs from 47 to 64 for Logic Tensor Networks and from 39 to 74 for Logical Boltzmann Machines, out of 102 per method. Propagation alone solved 17 of the 34 puzzles. On the remaining 17, Boltzmann sampling improved from 0 to 23 successes in 51 runs. With 60 blanks, neither method solved a puzzle within budget, whereas DPLL with propagation solved all five.
+\end{abstract}
+
+\section{Introduction}
+How much search can a logical deduction eliminate? In one \nin{} puzzle, 30 clues sufficed to deduce all 51 missing digits. In another, 41 clues still left ten cells open. Clue count alone therefore gives an incomplete picture of the work a solver must perform.
+
+The strength of unit propagation depends on how the constraints are encoded. In an extended Boolean encoding of Sudoku, redundant constraints can make deductions available earlier in the search \cite{lynce}. This observation raises a question for neurosymbolic inference \cite{tran}. Once unit propagation reaches a fixed point, do the remaining choices become easier for a gradient optimizer or an energy-based sampler?
+
+We separate two sources of improvement. Propagation can complete a puzzle outright, or it can leave a smaller problem for a subsequent solver. We measure both effects by comparing Logic Tensor Networks (LTN) and Logical Boltzmann Machines (LBM) with and without preprocessing on matched puzzle--seed pairs. We also measure how many branching decisions propagation saves in a Boolean search with a fixed variable order.
+
+A further distinction concerns the definition of success. Removing one clue can produce a well-formed grid that contradicts the original puzzle. We evaluate heuristic MaxSAT repair against both the remaining clues and the full input. This comparison separates the effect of deducing a necessary value from the effect of allowing a given value to change.
+\newpage
+
+\section{Logical encoding and inference methods}
+\subsection{Encoding and the unit-clause rule}
+For $N\in\{4,9\}$, $x_{r,c,k}$ states that cell $(r,c)$ contains digit $k$. The conjunctive normal form (CNF) encoding requires exactly one digit per cell (R1) and one occurrence of each digit per row, column and block (R2--R4) \cite{mota}. Each group requires one existence clause and $\binom{N}{2}$ pairwise exclusions. We retain repeated clauses across families. The $N^3$ variables and $4N^2[1+\binom{N}{2}]$ structural clauses yield 64 variables and 448 clauses for \fou{}, and 729 variables and 11,988 clauses for \nin{}. Each clue adds one unit clause (R5).
+
+Unit propagation (UP) applies when all but one literal in a clause are false and the remaining literal is unassigned. Any satisfying assignment must make that literal true \cite{dp}. We record the forced value and its reason clause and repeat until we reach a fixed point or derive an empty clause. An empty clause certifies a contradiction under the current assignment.
+
+Consider the clue 3 at $(2,1)$ in puzzle A2. In the top-left block, $a=x_{1,2,3}$ and $b=x_{2,1,3}$ cannot both hold. The exclusion $\neg a\lor\neg b$ and the clue $b$ imply $\neg a$. Repeated exclusions can leave only one digit for a cell, or only one cell for a digit within a block.
+
+Let $F$ be the input formula and $U$ the conjunction of literals inferred at the root. Each step preserves every model of $F$. By induction, $F\models U$, so $F\land U\equiv F$. We can therefore pass the positive literals in $U$ to either method as additional clues. A partial fixed point alone does not decide satisfiability.
+
+\subsection{Gradient-based inference and sampling}
+In LTN \cite{ltn}, each proposition takes a value $p=\sigma(z)$. In PyTorch we multiply each group’s existence score $1-\prod_j(1-p_j)$ by the aggregate satisfaction of pairwise exclusions $1-p_i p_j$. We aggregate pairs, groups and families using a numerically stabilized version of $A(u)=1-\sqrt{\sum_j(1-u_j)^2/|u|}$. For the active clues $G$, we minimize
+\[
+  \mathcal L=1-A(R_1,R_2,R_3,R_4)+10\sum_{(r,c,k)\in G}(1-p_{r,c,k})^2.
+\]
+Adam takes up to 180 steps at a learning rate of 0.08. At each step we select the highest-scoring digit per cell, restore $G$ and count violations. We retain the grid with the fewest violations, breaking ties by loss, and stop at the first valid grid.
+
+The LBM uses energy $E(x)=10\,V(x)$, where $V$ counts false clauses in the binary state \cite{tran}. We clamp all clue bits and flip one bit or, with probability 0.75, two distinct bits in a free cell. We accept proposals with probability $\min\{1,e^{-\Delta E/\tau}\}$. Temperature $\tau$ decreases geometrically from 5 to 2 in each of up to three chains of 20,000 proposals. Sampling stops at zero energy. We validate the decoded grid separately.
+\subsection{Heuristic MaxSAT repair}
+We keep R1--R4 hard and allow up to three clue removals, one per round. Among clues in false clauses, \emph{degree} selects the most frequent, \emph{random} samples uniformly and \emph{greedy} reruns inference for each removal. It minimizes active violations, breaking ties by original violations and then by cell coordinates.
+\newpage
+\section{Experimental protocol and symbolic search}
+\subsection{Puzzles and evaluation criteria}
+We generated 30 \fou{} puzzles (B0--B29) with seed 2026. Each of three levels contains ten puzzles with 9--11, 6--8 or 4--5 clues. Enumerating all 288 valid grids identified 18 puzzles with unique solutions and 12 with multiple solutions. We also tested six examples (A0--A5), two of which are inconsistent. Enumeration served only as an independent check.
+
+For \nin{}, we removed 1, 20 and 40 digits from a common solution using nested masks. We added a separate classic puzzle with 30 clues. A further sweep used 30 masks of the reference solution, five for each blank count from 10 to 60 in increments of ten. We used seed 2026 for the initial permutation of the 81 positions and reset the generator to that seed for a sequence of 30 permutations in the sweep.
+
+We crossed 64 puzzles with three seeds (0, 1 and 2), two methods and two conditions (with and without UP), yielding 768 runs. We held each method's budget constant. Unless explicitly evaluating relaxed clues, we require R1--R5 on the original input. A separate repair study without UP used eight configurations, with 720 runs on the 30 \fou{} puzzles and 144 on the six additional examples.
+
+\subsection{Ablation of propagation in DPLL search}
+We used Davis--Putnam--Logemann--Loveland (DPLL) search \cite{dpll} with chronological backtracking, a fixed lexicographic order over $(r,c,k)$ and true before false. Each attempted branch value counts as one decision. Forced assignments do not count. Plain search only detects falsified clauses. A second control presets every bit of the given cells without further inference. The third variant runs UP to a fixed point at every node. For LTN and LBM we apply UP only once, before inference.
+
+\tabstart{Branching decisions summed over each set. An asterisk marks a run stopped at the decision limit without a verdict.\label{tab:dpll}}
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Puzzle set & Puzzles & Plain search & Preset clues & DPLL with UP\\\midrule
+\fou{} main set & 30 & 7\,472 & 2\,053 & 17\\
+\fou{} examples & 6 & 2\,670 & 481 & 1\\
+\nin{} masked & 33 & 117\,537 & 25\,535 & 143\\
+\nin{} classic & 1 & 20\,000$^*$ & 20\,000$^*$ & 0\\
+\bottomrule
+\end{tabular}
+\tabend
+
+In Table~\ref{tab:dpll}, UP reduced decisions on the main set by 99.77\% relative to plain search and by 99.17\% relative to preset clues. It solved all 18 uniquely solvable puzzles at the root. The others required one or two decisions. Plain search took 726 and 860 decisions to refute examples A2 and A4. The UP traces refuted both at the root after 42 assignments each, with clauses 354 and 375 as the respective conflict clauses.
+
+On the 33 masked puzzles, UP reduced decisions by 99.44\% relative to preset clues. We excluded the classic puzzle from this percentage because both controls reached the limit. Decision counts measure avoided branching. A separate timing comparison is needed to account for the cost of inspecting clauses during propagation.
+\newpage
+
+\section{Results on 4×4 Sudoku}
+\subsection{Preprocessing and inference cost}
+We timed all 360 trials in random order after warm-up on an AMD EPYC 9V74 with one PyTorch 2.15 thread. Including the cost of UP, mean time fell by 62.8\% for LTN and 65.4\% for LBM. For LTN, 14 failures became successes and four successes became failures. Eight net gains came from puzzles solved by UP alone. LBM recovered its only failure, on B24 with seed 0.
+
+\tabstart{Successes in 30 trials per level and per-run means. Below, cells differing between LTN and LBM without UP for seeds 0/1/2. Column labels give the last digit of each puzzle ID.\label{tab:up}}\footnotesize
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}llrrrrrr@{}}\toprule
+Method & \UP{} & Easy & Medium & Hard & Total & ms & Steps\\\midrule
+LTN & no &30&27&18&75/90&72.64&43.9\\
+LTN & yes &30&28&27&\textbf{85/90}&27.05&15.1\\
+LBM & no &30&30&29&89/90&12.11&3\,957.3\\
+LBM & yes &30&30&30&\textbf{90/90}&4.19&541.9\\\bottomrule
+\end{tabular*}
+\par\smallskip
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}l*{10}{c}@{}}
+ID &0&1&2&3&4&5&6&7&8&9\\\midrule
+00--9 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0 & 0/0/0\\
+10--19 & 0/6/0 & 4/0/4 & 0/0/0 & 0/6/0 & 7/0/4 & 0/0/0 & 0/4/4 & 0/4/4 & 0/0/2 & 0/0/0\\
+20--29 & 4/3/0 & 4/0/0 & 0/0/9 & 7/10/4 & 11/9/4 & 8/4/0 & 0/8/7 & 2/3/0 & 4/4/8 & 2/5/4\\
+\bottomrule
+\end{tabular*}
+\tabend
+
+\subsection{Paired comparison without preprocessing}
+The agreement matrix was $\left(\begin{smallmatrix}75&0\\14&1\end{smallmatrix}\right)$, with LTN in rows, LBM in columns and success before failure. Of 75 joint successes, 57 pairs matched and 18 yielded distinct valid grids (Table~\ref{tab:up}). LBM was faster in 68 pairs (mean 9.45 vs. 29.02~ms). Mean times in ms (LBM/LTN) were 3.93/16.46 for easy, 13.74/33.58 for medium and 12.20/43.13 for hard puzzles.
+
+Across seeds, outputs varied on 17 puzzles for LTN and 11 for LBM. Mean within-puzzle sample variances were 0.006129 and 0.000552~s$^2$ for time and 2.933 and 0.178 for violations, respectively. LTN incurred 26 row, 40 column and 18 block violations. All four LBM violations affected columns on B24. Both methods preserved all clues.
+
+We tuned LBM on the same puzzles. With two chains of 4,000 proposals, clamping clues increased successes from 35 to 57. Raising the final temperature from 0.05 to 2 yielded 69 successes. Three chains of 20,000 proposals raised the count to 89.
+
+\subsection{Repair and clue preservation}
+\tabstart{Successes in 90 trials with active clues and, in parentheses, with original clues. We tested repair without UP.\label{tab:repair}}\footnotesize
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Method & Direct & \emph{degree} & \emph{random} & \emph{greedy} & With UP\\\midrule
+LTN &75 (75) &87 (82)&86 (78)&90 (82)&\textbf{85 (85)}\\
+LBM &89 (89) &90 (89)&90 (89)&90 (89)&\textbf{90 (90)}\\\bottomrule
+\end{tabular*}
+\tabend
+
+With LTN, \emph{greedy} changed clues in eight of the 90 valid outputs under the active constraints (Table~\ref{tab:repair}). On A2 and A4, enumeration proved one change was necessary and sufficient. This strategy met that bound in six of six trials, with no general guarantee.
+\newpage
+\section{Effect of unit propagation on 9×9 Sudoku}
+Preprocessing reversed the ranking of the two methods across the 34 puzzles. In 102 runs per condition, LTN improved from 47 to 64 successes and LBM from 39 to 74, gains of 16.7 and 34.3 percentage points. Mean LTN updates fell from 111.0 to 69.8 per run. Mean LBM proposals fell from 41,624 to 18,855.
+
+UP alone solved the reference puzzles with 1, 20 and 51 blanks. In the puzzle with 40 blanks, it supplied 30 digits. DPLL needed two decisions to fill the remaining ten cells. Without preprocessing, LTN solved that puzzle once in three runs and LBM failed on all three seeds. With UP, both methods solved all four reference puzzles on every seed.
+
+\tabstart{Effect of UP on five puzzles per level. The first two results give puzzles solved at the root and mean digits inferred. The last three columns sum branching decisions per level.\label{tab:sweep}}
+\begin{tabular*}{.99\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Root propagation}&\multicolumn{3}{c}{Branching decisions}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+Blanks & Solved & Digits & Plain search & Preset clues & DPLL + \UP\\\midrule
+10&5/5&10.0&9\,555&850&0\\
+20&5/5&20.0&11\,005&1\,804&0\\
+30&4/5&29.2&14\,603&2\,594&1\\
+40&0/5&30.4&15\,013&3\,942&10\\
+50&0/5&22.0&28\,469&5\,670&25\\
+60&0/5&1.0&22\,585&9\,170&105\\
+\bottomrule
+\end{tabular*}
+\tabend
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}[x=1cm,y=.185cm,font=\sffamily\footnotesize]
+\foreach \dx/\lab in {0/LTN,7.38/LBM}{
+ \begin{scope}[xshift=\dx cm]
+ \node[anchor=west,font=\sffamily\bfseries\small] at (-.06,19.6) {\lab};
+ \draw[navy,fill=navy!15] (1.85,19) rectangle (2.13,20.25);
+ \node[right] at (2.17,19.6) {Without UP};
+ \fill[teal] (4.50,19) rectangle (4.78,20.25);
+ \node[right] at (4.82,19.6) {With UP};
+ \foreach \z in {0,5,10,15}{
+  \draw[black!23,line width=.35pt](0,\z)--(6.5,\z);
+  \node[left,text=black!85] at (0,\z) {\z};
+ }
+ \foreach \idx/\bl/\aa/\bb/\cc/\dd in {0/10/15/15/15/15,1/20/15/15/14/15,2/30/10/14/4/15,3/40/1/8/0/13,4/50/0/0/0/4,5/60/0/0/0/0}{
+ \pgfmathsetmacro{\xc}{.57+1.07*\idx}
+ \ifdim\dx pt=0pt\edef\bA{\aa}\edef\bB{\bb}\else\edef\bA{\cc}\edef\bB{\dd}\fi
+ \ifnum\bA>0\draw[navy,line width=.55pt,fill=navy!15](\xc-.4,0) rectangle (\xc-.045,\bA);\fi
+ \ifnum\bB>0\fill[teal] (\xc+.045,0) rectangle (\xc+.4,\bB);\fi
+ \node[above,fill=white,inner sep=1.25pt,text=navy,font=\sffamily\scriptsize] at (\xc-.224,\bA) {\bA};
+ \node[above,fill=white,inner sep=1.25pt,text=teal!85!black,font=\sffamily\scriptsize\bfseries] at (\xc+.224,\bB) {\bB};
+ \node[below] at (\xc,0) {\bl};
+ }
+ \draw[black!60] (0,0)--(6.5,0);
+ \end{scope}
+}
+\end{tikzpicture}
+\figcap{Successes in 15 trials per method and condition. The horizontal axis gives the initial number of blank cells in the puzzles from Table~\ref{tab:sweep}.\label{fig:sweep}}
+\end{minipage}
+\end{center}
+
+The 40-blank level isolates the effect of partial deduction. UP solved none of the five puzzles but reduced the mean number of open cells from 40 to 9.6 (Table~\ref{tab:sweep}). LTN improved from 1 to 8 successes and LBM from 0 to 13 (Figure~\ref{fig:sweep}). With 60 blanks, UP inferred just one digit on average. Both methods failed in all 15 trials even with preprocessing. DPLL with UP solved all 34 puzzles with 143 decisions and four conflicts, requiring at most 27 decisions per puzzle.
+
+To check uniqueness, we ran an independent cell-based search until it found a second solution or exhausted all alternatives. The 17 puzzles completed by UP had unique solutions. We found two distinct solutions for each of the remaining 17. On these inputs, filling every cell would require choosing between valid models, a decision that sound deduction alone cannot make.
+\newpage
+
+\section{Discussion and limitations}
+How much of the gain survives when deduction is partial? UP completed 17 of the 34 \nin{} puzzles. On those inputs, LTN already solved 43 of 51 trials and LBM solved 39. Automatic completion raised both counts to 51. On the other 17 puzzles, LTN improved from 4 to 13 successes, with ten gains and one loss on matched seeds. LBM improved from 0 to 23. Thus 23 of its 35 additional successes came from puzzles that still required sampling.
+
+Each inferred digit removes a cell from the LBM proposal set. For LTN, it changes the initialization, adds a penalty term and fixes the decoded digit. These mechanisms help explain the different responses. Logical equivalence preserves the solution set but cannot guarantee that a particular optimization trajectory will find a solution again.
+
+On 30 additional \fou{} puzzles (seed 777), without UP or retuning, LBM solved 88 of 90 runs and LTN solved 75. Seeds are repeated measurements on each puzzle. Aggregating successes by \nin{} puzzle, LBM improved on 15 puzzles and LTN on ten, with ties on all others. Since 33 puzzles share a single source grid, these results apply to the tested masks, encoding and budgets. A unique solution need not imply that UP alone can find it in other samples.
+
+\section{Conclusion}
+UP reduced branching even against the preset-clue control. Partial deductions accounted for most of the LBM gain on \nin{} puzzles. When very few digits could be inferred, as at 60 blanks, backtracking remained effective. A follow-up study should vary the source grids and compare methods under equal time limits.
+
+
+
+\renewcommand{\refname}{References}
+\begin{thebibliography}{9}
+\bibitem[Badreddine et al. 2022]{ltn}
+Badreddine, S., d'Avila Garcez, A., Serafini, L. and Spranger, M. (2022).
+\href{https://doi.org/10.1016/j.artint.2021.103649}{Logic Tensor Networks}. \textit{Artificial Intelligence}, 303, 103649.
+\bibitem[Davis et al. 1962]{dpll}
+Davis, M., Logemann, G. and Loveland, D. (1962). \href{https://doi.org/10.1145/368273.368557}{A machine program for theorem-proving}. \textit{Communications of the ACM}, 5(7), 394--397.
+\bibitem[Davis and Putnam 1960]{dp}
+Davis, M. and Putnam, H. (1960). \href{https://doi.org/10.1145/321033.321034}{A computing procedure for quantification theory}. \textit{Journal of the ACM}, 7(3), 201--215.
+\bibitem[Lynce and Ouaknine 2006]{lynce}
+Lynce, I. and Ouaknine, J. (2006). \href{https://sat.inesc-id.pt/~ines/publications/aimath06.pdf}{Sudoku as a SAT problem}. In \textit{International Symposium on Artificial Intelligence and Mathematics}.
+\bibitem[Mota 2026]{mota}
+Mota, E. (2026). \href{https://github.com/fernandonaum/trabalho3-sudoku/blob/e91b10f53442143fc1efc2cccc180589c2cb3bf3/ENUNCIADO.pdf}{\textit{Trabalho 3 -- Raciocínio em NeSy AI: Sudoku 4×4 com LTN, LBM e MaxSAT}}. IComp/UFAM.
+\bibitem[OpenAI 2026]{openai}
+OpenAI (2026). \href{https://chatgpt.com/}{\textit{ChatGPT}}. Assistance with implementation, testing, analysis, writing and translation.
+\bibitem[Tran et al. 2026]{tran}
+Tran, S., Mota, E. and d'Avila Garcez, A. (2026).
+\href{https://doi.org/10.1002/9781394302406.ch02}{Reasoning in Neurosymbolic AI}. In \textit{Neurosymbolic AI: Foundations and Applications}, ch. 2. Wiley.
+\end{thebibliography}
+\end{document}

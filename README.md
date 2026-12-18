@@ -1,19 +1,40 @@
-# Sudoku 4×4 com LTN, LBM e reparo MaxSAT
+# Sudoku 4×4 e 9×9 com LTN, LBM e MaxSAT
 
-**Fundamentos de IA · IComp/UFAM · 2026**  
+**Fundamentos de IA · Instituto de Computação · Universidade Federal do Amazonas · 2026**
+
 Professor Edjard Mota
 
-[Relatório SBC](relatorio.pdf) · [Análise e rastros](docs/ANALISE.md) · [Enunciado](ENUNCIADO.pdf) · [Estratégias](docs/estrategias_raciocinio.md) · [Sudoku 9×9](sudoku_9x9/README.md)
+[Relatório em português](relatorio.pdf) · [Paper in English](paper.pdf) · [Análise e rastros](docs/ANALISE.md) · [Enunciado](ENUNCIADO.pdf) · [Experimentos](experiments/README.md)
+
+Estudamos quanto a propagação unitária (PU) reduz o trabalho necessário para resolver um Sudoku. O LTN usa otimização por gradiente. O LBM amostra estados segundo uma função de energia. Também avaliamos a busca booleana DPLL e o reparo heurístico MaxSAT.
+
+## Resultados com e sem propagação
+
+Cada acerto preserva todas as pistas originais. As duas condições usam as mesmas grades, sementes e limites por método, sem reparo.
+
+| Sudoku | Grades | Método | Sem PU | Com PU | Ganho líquido |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 4×4 | 30 | LTN | 75/90 | 85/90 | +10 |
+| 4×4 | 30 | LBM | 89/90 | 90/90 | +1 |
+| 9×9 | 34 | LTN | 47/102 | 64/102 | +17 |
+| 9×9 | 34 | LBM | 39/102 | 74/102 | +35 |
+
+A PU completou 17 das 34 grades 9×9. Nas outras 17, o LBM passou de 0 para 23 acertos em 51 tentativas. Com 60 casas vazias, nem o LTN nem o LBM resolveram qualquer uma das cinco grades dentro dos limites testados. O DPLL com PU resolveu todas. O conjunto contém 33 máscaras de uma única solução e uma grade clássica independente.
+
+Na busca 4×4, a versão básica fez 7.472 tentativas de ramificação. Fixar de saída os bits das pistas reduziu o total a 2.053. Propagar a cada nó reduziu o total a 17. Essa contagem mede decisões de busca, sem incluir o custo de examinar cláusulas.
+
+[Comparação detalhada](docs/ANALISE.md#6-estratégias-extensão-e-conclusão) · [Estratégias de raciocínio](docs/estrategias_raciocinio.md) · [Extensão 9×9](sudoku_9x9/README.md) · [Registros dos artigos](results/article/)
 
 ## Autoria
 
-| Integrante | Seção da análise |
+| Integrante | Seções da análise |
 | --- | --- |
+| Fernando Naum Santos Batista | 5 e 6. Referências, estratégias, extensão e conclusão |
+| Gabriel Lucas Araújo Matos | 3. Comparação e discussão |
+| Gilson Almeida Martins Filho | 2 e 4. Protocolo, resultados e rastros |
+| Guilherme Paiva Orlando | 2 e 3. Protocolo, resultados, comparação e discussão |
 | Luis Felipe Ferreira Cavalcante | 1. Modelagem |
-| Guilherme Paiva Orlando e Gilson Almeida Martins Filho | 2. Protocolo e resultados |
-| Guilherme Paiva Orlando e Gabriel Lucas Araújo Matos | 3. Comparação e discussão |
-| Yuri Garcia e Silva e Gilson Almeida Martins Filho | 4. Rastros de resolução |
-| Fernando Naum Santos Batista | 5. Referências consultadas e 6. Estratégias, extensão e conclusão |
+| Yuri Garcia e Silva | 4. Rastros de resolução |
 
 ## Instalação e testes
 
@@ -36,6 +57,24 @@ A KB vazia tem 64 variáveis e 448 cláusulas. A suíte inclui 22 testes, com o 
 ### Por que usar PyTorch em `compute_R1`?
 
 R1 exige exatamente um número por célula. Como o domínio tem quatro valores, podemos avaliar em paralelo a existência de um valor e as seis exclusões entre pares. A mesma função `exactly_one` também serve a linhas, colunas e blocos. O PyTorch diferencia todas essas operações automaticamente. Essa escolha preserva o objetivo lógico do exemplo fornecido e dispensa a dependência do pacote `ltn`. A [seção 1.2 da análise](docs/ANALISE.md#12-diferenciação-e-amostragem) descreve os testes de satisfação e gradiente.
+
+## Conferência dos artigos
+
+Execute a partir da raiz, com as dependências instaladas.
+
+```bash
+python -m experiments check
+```
+
+O comando valida as 768 saídas gravadas contra as pistas originais, refaz 210 buscas e verifica a multiplicidade de soluções das 64 grades. Também calcula as tabelas e a figura dos dois artigos. O procedimento não modifica os registros publicados.
+
+Para repetir a inferência nas duas dimensões e medir o tempo em sua máquina, use o comando abaixo. Ele grava os cinco CSVs em `out/article/` e os verifica. Uma nova execução nesse mesmo local substitui apenas os resultados locais.
+
+```bash
+python -m experiments run
+```
+
+O [guia dos experimentos](experiments/README.md) explica a diferença entre os dois protocolos, as condições de busca e as colunas de cada CSV. A [seção 3.1](docs/ANALISE.md#pares) apresenta as cinco comparações solicitadas no enunciado.
 
 ## Exemplo 4×4
 
@@ -72,9 +111,9 @@ row = run_one(a2, "ltn+maxsat:greedy", seed=0)
 print(row["solved"], row["solved_original"], row["removed_clues"])
 ```
 
-## Resultados do experimento principal
+## Experimento original de reparo 4×4 sem PU
 
-Cada linha reúne 30 tabuleiros e três sementes. **Original** conta soluções que preservam todas as pistas recebidas. **Ativa** considera as pistas remanescentes. As médias incluem as falhas. Os tempos estão em milissegundos. Uma iteração corresponde a uma atualização de Adam ou a uma proposta de Metropolis. As chamadas e iterações do `greedy` incluem as avaliações descartadas.
+Esta tabela usa os [registros do experimento de reparo](results/results.csv). O artigo usa uma nova cronometragem em [time4.csv](results/article/time4.csv), que intercala as condições com e sem PU. Compare tempos somente dentro da mesma bateria. Cada linha reúne 30 tabuleiros e três sementes. **Original** conta soluções que preservam todas as pistas recebidas. **Ativa** considera as pistas remanescentes. As médias incluem as falhas. Os tempos estão em milissegundos. Uma iteração corresponde a uma atualização de Adam ou a uma proposta de Metropolis. As chamadas e iterações do `greedy` incluem as avaliações descartadas.
 
 | Método | Ativa | Original | ms | Iterações | Violações | Reparos | Chamadas |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,9 +132,9 @@ O LBM ajustado resolveu 89/90 pares com as pistas originais e o LTN resolveu 75/
 
 Com os mesmos parâmetros e 30 novos tabuleiros gerados pela semente 777, o LBM resolveu **88/90** tentativas e o LTN, **75/90**. A bateria utiliza somente os métodos diretos e tem [resultados separados](results/validacao_777/summary_all.csv). O comando `python -m sudoku.validation` regenera as entradas e confere se alguma coincide com os conjuntos anteriores.
 
-## Reprodução dos resultados
+## Reprodução dos resultados da disciplina
 
-Os CSVs e rastros já acompanham o projeto. A sequência completa abaixo regenera os dados nos mesmos caminhos. Ela usa a semente 2026 para gerar a base, as sementes 0, 1 e 2 para todos os métodos e uma thread do PyTorch. Os tempos dependem da máquina. O texto do relatório apresenta as medições arquivadas.
+Os CSVs e rastros já acompanham o projeto. A sequência abaixo sobrescreve os dados da disciplina nos mesmos caminhos. Para preservar os arquivos publicados, execute em outra cópia do projeto. O gerador usa a semente 2026 para a base. Os métodos usam as sementes 0, 1 e 2 e uma thread do PyTorch. Os tempos dependem da máquina. Os arquivos em `results/article/` ficam separados desta sequência.
 
 ```bash
 python -m sudoku.generate_benchmark
@@ -126,15 +165,20 @@ Os IDs e os índices das cláusulas começam em zero. As coordenadas da grade co
 
 ## Uso de IA
 
-O ChatGPT (OpenAI) apoiou a implementação, a revisão do código, a elaboração de testes, a análise e a redação. O escopo do uso está registrado em [Referências consultadas](docs/ANALISE.md#5-referências-consultadas). Os resultados experimentais estão disponíveis nos CSVs.
+O ChatGPT (OpenAI) apoiou a implementação, a revisão do código, a elaboração de testes, a análise, a redação e a tradução. O escopo do uso está registrado em [Referências consultadas](docs/ANALISE.md#5-referências-consultadas). Os resultados experimentais estão disponíveis nos CSVs.
 
-## Relatório
+## Artigos em LaTeX
 
-O [fonte LaTeX](docs/relatorio/relatorio.tex) e os estilos SBC estão em `docs/relatorio/`. Para atualizar o PDF da raiz, execute na raiz do repositório com uma instalação do TeX Live que inclua os pacotes usados no fonte.
+O [relatório](docs/relatorio/relatorio.tex) e o [paper](docs/relatorio/paper.tex) usam os mesmos estilos SBC. Os gráficos são vetoriais e estão no próprio LaTeX. Para recompilar, use uma instalação do TeX Live com pdfLaTeX, Babel em português brasileiro e inglês, TikZ, microtype, titlesec, booktabs e as fontes Times. Execute estes comandos a partir da raiz. Cada arquivo requer duas passagens para resolver as referências internas.
 
 ```bash
 cd docs/relatorio
 pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex
 pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex
-python -c "from shutil import copyfile; copyfile('relatorio.pdf', '../../relatorio.pdf')"
+pdflatex -interaction=nonstopmode -halt-on-error paper.tex
+pdflatex -interaction=nonstopmode -halt-on-error paper.tex
+python -c "from shutil import copyfile; copyfile('relatorio.pdf', '../../relatorio.pdf'); copyfile('paper.pdf', '../../paper.pdf')"
+cd ../..
 ```
+
+Os dois PDFs de entrega ficam na raiz. O Git ignora os arquivos auxiliares da compilação e os PDFs intermediários.
