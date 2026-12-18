@@ -1,0 +1,301 @@
+\documentclass[12pt]{article}
+\usepackage{sbc-template}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,booktabs,array,graphicx,microtype}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{
+  pdftitle={Neurosymbolic reasoning on 4×4 Sudoku with LTN, LBM, MaxSAT repair and Davis--Putnam propagation},
+  pdfauthor={Fernando Naum Santos Batista, Gabriel Lucas Araújo Matos, Gilson Almeida Martins Filho, Guilherme Paiva Orlando, Luis Felipe Ferreira Cavalcante, Yuri Garcia e Silva},
+  pdfsubject={Foundations of AI, Assignment 3, IComp/UFAM}}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\setlength{\belowcaptionskip}{3pt}
+\makeatletter
+\renewcommand{\@biblabel}[1]{}
+\makeatother
+\newcommand{\m}[1]{\textit{#1}}
+\newcommand{\question}[1]{\par\noindent\textbf{#1}\enspace}
+\newcommand{\bad}[1]{\ensuremath{#1^{*}}}
+\newcommand{\fail}[1]{\ensuremath{#1^{\dagger}}}
+\newcommand{\grid}[4]{%
+  \begingroup\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.06}%
+  \begin{tabular}{|cc|cc|}\hline
+    #1\\#2\\\hline#3\\#4\\\hline
+  \end{tabular}\endgroup}
+\title{Neurosymbolic reasoning on 4×4 Sudoku with LTN, LBM,\\MaxSAT repair and Davis--Putnam propagation}
+\author{Fernando Naum Santos Batista\inst{1}, Gabriel Lucas Araújo Matos\inst{1},\\
+Gilson Almeida Martins Filho\inst{1}, Guilherme Paiva Orlando\inst{1},\\
+Luis Felipe Ferreira Cavalcante\inst{1}, Yuri Garcia e Silva\inst{1}}
+\address{Instituto de Computação -- Universidade Federal do Amazonas (UFAM)\\
+Manaus, AM, Brazil\\
+Foundations of AI -- Prof. Edjard Mota -- 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We compare gradient-based inference (LTN), energy-based sampling (LBM) and heuristic MaxSAT repair on 30 Sudoku boards with three seeds. LBM solved 89 of 90 runs and LTN solved 75. Testing each clue removal through a new inference step allowed greedy repair to complete all 90 LTN runs, yet only 82 outcomes respected the original clues. On two inconsistent boards, exhaustive enumeration showed that changing one clue was necessary and sufficient. We also study the unit-clause rule of Davis and Putnam. Inside a complete DPLL search it reduced the branching decisions on the 30 boards from 7,472 to 17 and refuted both inconsistent boards without branching. Used as a preprocessing step, it raised LTN from 75 to 85 solved runs and LBM from 89 to 90.
+\end{abstract}
+
+\section{Introduction}
+A grid can respect every row, column and block constraint of Sudoku and still contradict one of the given clues. On board 24, for instance, repair replaced a 4 by a 2 and removed the column conflicts. A second LBM run with another seed solved the same input without changing any clue. This case motivates the central question of this work. When does repair recover a solution of the original problem, and when does it solve a different instance?
+
+The integration of logical reasoning and learning methods allows us to study this question with different representations of the same knowledge base (KB) \cite{tran}. We use the formulation of Assignment~3 of the Foundations of AI course \cite{mota}. The proposition $x_{r,c,k}$ states that cell $(r,c)$ contains $k$. All three indices range from 1 to 4, giving 64 Boolean variables.
+
+Each group of four variables requires one existence disjunction and six pairwise exclusions. R1 groups values per cell. R2, R3 and R4 group positions per number in each row, column and $2\times2$ block. The four families yield $4\cdot16\cdot7=448$ structural clauses. R5 adds one unit clause per clue. This separation lets us measure the effect of each removed clue. Because the KB is in conjunctive normal form, it can also be processed by the symbolic procedure of Davis and Putnam \cite{dp60} and its backtracking version, DPLL \cite{dll62}. Section~\ref{sec:dp} uses this procedure as a deductive baseline and as a preprocessing step for the two neural methods.
+
+\newpage
+\section{Methods and experimental protocol}
+\subsection{Inference over the same KB}
+The \m{Logic Tensor Network} (LTN) assigns a truth degree $p=\sigma(z)$ to each proposition. We implemented the differentiable operators in PyTorch \cite{ltn}. Since the domain is fixed, \texttt{compute\_R1} evaluates the four candidates and six pairs of each cell with the same uniqueness operator used for R2--R4, without depending on the \texttt{ltn} package. In each group, existence is $1-\prod_j(1-p_j)$ and the exclusion of each pair is $1-p_i p_j$. We combine existence with the aggregated satisfaction of the pairs by a product. For $n$ degrees, the aggregator approximates $1-\sqrt{\frac{1}{n}\sum_{j=1}^n (1-p_j)^2}$, and it also combines the groups and the four families. The loss is
+\[
+  \mathcal L=1-\operatorname{SatAgg}(R_1,R_2,R_3,R_4)
+   +10\sum_{(r,c,k)\in R_5}(1-p_{r,c,k})^2.
+\]
+Adam performs up to 180 updates with learning rate 0.08. At each step we take the highest degree in each cell and restore the clues. We keep the grid with the fewest violations, breaking ties by the lowest loss. We stop at the first valid solution.
+
+In the \m{Logical Boltzmann Machine} (LBM), we use the logical energy given in the assignment, without training a hidden layer. Each product equals one if and only if the clause is false. At temperature $\tau$, the distribution conditioned on the clues favours low-energy states \cite{tran}.
+\[
+ E(x)=10\sum_i\prod_{\ell\in C_i}\bigl(1-\operatorname{val}_x(\ell)\bigr),
+ \qquad P_\tau(x\mid\text{clues})\propto \exp\bigl(-E(x)/\tau\bigr).
+\]
+We fix all bits of the active clues. Each proposal picks a free cell and flips one bit or, with probability 0.75, two distinct bits. The proposal is symmetric. The Metropolis--Hastings criterion accepts energy increases with probability $\exp(-\Delta E/\tau)$ and all other moves with probability one. In \m{simulated annealing}, the temperature decreases geometrically from 5 to 2. We use up to three chains of 20,000 proposals and stop at zero energy.
+
+\subsection{Repair and experimental design}
+The MaxSAT loop keeps R1--R4 and only relaxes clues that appear in false clauses. \m{Degree} maximises the number of such conflicts, \m{random} draws uniformly, and \m{greedy} runs the base method for every possible removal. In the latter case, the grid with the fewest active violations wins. Ties are broken by fewer original violations and then by coordinate order. The candidates use the same seed and the best proposal is reused. The limit is three removals, one per round.
+
+We generated 30 consistent boards with seed 2026. There are ten per level, with 9 to 11, 6 to 8 and 4 to 5 clues. Enumerating the 288 valid grids identified 18 inputs with a unique solution. The eight methods used seeds 0, 1 and 2 on each board, for a total of 720 runs. The six example boards provided by the instructor received another 144. We timed on CPU after a warm-up, with one PyTorch thread, including the tests of the candidates. Enumeration was used only for auditing. We used ChatGPT to support implementation, analysis and writing \cite{openai}.
+
+\newpage
+\section{Results and discussion}
+LBM solved 89 of the 90 runs with the original clues, against 75 for LTN. The difference was concentrated on the hard level, with 29 and 18 successes, respectively. Table~\ref{tab:general} separates validity in the active KB, after any removals, from validity on the original input.
+
+\begin{table}[!ht]
+\centering
+\caption{Active successes per level (30 runs) and totals per method (90 runs). Time, iterations, active violations and repairs are means.}\label{tab:general}
+\small\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Method & E & M & H & Active & Original & ms & Iterations & Viol. & Repairs\\
+\midrule
+LTN &30&27&18&75&75&70.76&43.9&0.933&0.000\\
+LBM &30&30&29&89&89&11.18&3,957.3&0.044&0.000\\
+\midrule
+LTN + \m{degree} &30&29&28&87&82&122.26&76.0&0.178&0.278\\
+LTN + \m{random} &30&29&27&86&78&127.10&78.9&0.222&0.289\\
+LTN + \m{greedy} &30&30&30&90&82&142.33&88.4&0.000&0.211\\
+\midrule
+LBM + \m{degree} &30&30&30&90&89&14.36&4,426.7&0.000&0.011\\
+LBM + \m{random} &30&30&30&90&89&14.58&4,187.2&0.000&0.011\\
+LBM + \m{greedy} &30&30&30&90&89&14.32&4,656.6&0.000&0.011\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Direct comparison of LTN and LBM}
+\question{1. Were the final grids identical?}There were 57 identical pairs out of 90. In 18 of the 75 joint successes, the grids differed. Table~\ref{tab:pairs} includes the failures and shows how many of the 16 positions differ for each seed. IDs start at zero.
+
+\begin{table}[!ht]
+\centering
+\caption{Differing cells per board and seed. An asterisk marks a failure of LTN only and a dagger marks a failure of both. Unmarked entries are joint successes.}\label{tab:pairs}
+\small\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}crrr@{\hskip 1.6em}crrr@{\hskip 1.6em}crrr@{}}
+\toprule
+\multicolumn{4}{c}{Easy}&\multicolumn{4}{c}{Medium}&\multicolumn{4}{c}{Hard}\\
+\cmidrule(lr){1-4}\cmidrule(lr){5-8}\cmidrule(lr){9-12}
+ID & $s_0$ & $s_1$ & $s_2$ & ID & $s_0$ & $s_1$ & $s_2$ & ID & $s_0$ & $s_1$ & $s_2$\\
+\midrule
+0 & 0 & 0 & 0 & 10 & 0 & \bad{6} & 0 & 20 & \bad{4} & \bad{3} & 0\\
+1 & 0 & 0 & 0 & 11 & 4 & 0 & 4 & 21 & 4 & 0 & 0\\
+2 & 0 & 0 & 0 & 12 & 0 & 0 & 0 & 22 & 0 & 0 & \bad{9}\\
+3 & 0 & 0 & 0 & 13 & 0 & \bad{6} & 0 & 23 & \bad{7} & \bad{10} & 4\\
+4 & 0 & 0 & 0 & 14 & 7 & 0 & 4 & 24 & \fail{11} & \bad{9} & \bad{4}\\
+5 & 0 & 0 & 0 & 15 & 0 & 0 & 0 & 25 & 8 & 4 & 0\\
+6 & 0 & 0 & 0 & 16 & 0 & 4 & 4 & 26 & 0 & 8 & 7\\
+7 & 0 & 0 & 0 & 17 & 0 & 4 & 4 & 27 & \bad{2} & \bad{3} & 0\\
+8 & 0 & 0 & 0 & 18 & 0 & 0 & \bad{2} & 28 & 4 & 4 & 8\\
+9 & 0 & 0 & 0 & 19 & 0 & 0 & 0 & 29 & \bad{2} & \bad{5} & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With seed 0, the two methods jointly solved 25 boards and agreed on 20. The five valid divergences occurred on IDs 11, 14, 21, 25 and 28. On ID 11, for example, the positions of rows 1 and 4 in columns 3 and 4 were swapped. Enumeration confirmed that the two grids are exactly the two possible solutions of that input.
+
+\newpage
+\question{2. Which method converged first?}In the 75 pairs solved by both, LBM was faster in 68, with a mean of 8.46 ms against 27.75 ms for LTN. This mean advantage held at all three levels. Table~\ref{tab:time} separates the duration of all runs from the convergence time in valid pairs, so that exhausting the budget is not counted as convergence.
+
+\begin{table}[!ht]
+\centering
+\caption{Mean time (ms) and how often LBM converged first.}\label{tab:time}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{All runs}&\multicolumn{2}{c}{Joint success}& LBM first\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Level & LTN & LBM & LTN & LBM & in valid pairs\\
+\midrule
+Easy &15.29&3.07&15.29&3.07&30/30\\
+Medium &57.26&12.29&32.25&13.09&22/27\\
+Hard &139.73&18.17&41.78&10.48&16/18\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Among the successes of each method, LTN used 16.71 updates on average and LBM made 3,327.65 proposals. LTN differentiates all families at every update. LBM updates counts through bit masks. The cost of one iteration therefore differs between the methods.
+
+\question{3. How stable were the answers?}Across three seeds, LTN changed its output on 17 boards and LBM on 11. Distinct valid solutions appeared on nine and ten boards, respectively. Validity varied on eight LTN inputs and on one LBM input. We computed the sample variance of the three measurements of each board, with divisor two, and averaged over the 30 boards. For LTN and LBM, respectively, we obtained 0.00586233 and 0.00053674 s$^2$ for time and 2.9333 and 0.1778 for the number of residual violations.
+
+\question{4. Did quality and failures coincide?}The 75 joint successes fully satisfied R1--R5. There were 14 successes of LBM only. The single joint failure occurred on ID 24, seed 0. That input has a unique solution, which LBM found with seeds 1 and 2. Table~\ref{tab:matrix} summarises the agreement.
+
+\begin{table}[!ht]
+\centering
+\caption{Agreement over the three seeds, with seed 0 in parentheses.}\label{tab:matrix}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& LBM valid & LBM invalid & Total\\
+\midrule
+LTN valid &75 (25)&0 (0)&75 (25)\\
+LTN invalid &14 (4)&1 (1)&15 (5)\\
+Total &89 (29)&1 (1)&90 (30)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\question{5. Which rules failed?}LTN accumulated 26 row violations (R2), 40 column violations (R3) and 18 block violations (R4). Taking the maximum in each cell guarantees R1, but it can conflict with the maxima of other positions. R5 is preserved in the output. LBM had four R3 violations, both in the bits and in the decoded grid, and none in the other families. A single failure is not enough to infer a general tendency to violate columns.
+
+\newpage
+\subsection{LBM sensitivity and grid generation}
+With two chains of 4,000 proposals and a final temperature of 0.05, LBM solved 35/90 runs with free clues and 57/90 with fixed clues. Keeping the clues fixed and raising the final temperature to 2, it reached 69/90. With three chains of 20,000 proposals, it reached 89/90. For an increase of one violation, the acceptance probability at the final step went from $e^{-200}$ to $e^{-5}$. The larger budget also made the per-step cooling slower.
+
+LBM is generative because it defines probabilities over configurations and can produce grids even without clues. On the empty input, seeds 0, 1 and 2 produced three distinct zero-energy grids after 500, 2,501 and 27,930 proposals. Cooling and keeping the best state do not guarantee a uniform sample of the 288 possibilities.
+
+\subsection{When repair changes the problem}
+If we only erase a cell $c$ and count the clauses that are definitely false, the $d(c)$ violations that mention it become undetermined. The total drops from $V$ to $V-d(c)$. Minimising this expression is equivalent to maximising the degree. By running the solver for each candidate, \m{greedy} allows other positions to change. In seven of the 15 initial LTN failures, its first choice differed from that of \m{degree}.
+
+\begin{figure}[!ht]
+\centering
+\small
+\begin{tabular}{@{}ccc@{}}
+\grid{2&$\cdot$&1&$\cdot$}{$\cdot$&$\cdot$&$\cdot$&$\cdot$}{$\cdot$&$\cdot$&4&2}{$\cdot$&$\cdot$&$\cdot$&1}
+&
+\grid{2&1&\textbf{1}&3}{3&4&2&4}{1&3&4&2}{4&2&3&1}
+&
+\grid{\textbf{3}&2&1&4}{4&1&2&3}{1&3&4&2}{2&4&3&1}\\[4pt]
+Input 29 & Removal of $(1,3)$ & Removal of $(1,1)$\\
+Five clues & Four violations & Zero active violations\\
+\end{tabular}
+\caption{LTN with seed 0. Degree favours $(1,3)$. Greedy repair selects $(1,1)$, but the resulting grid replaces the original 2 by a 3.}\label{fig:example}
+\end{figure}
+
+In Figure~\ref{fig:example}, the initial inference used 180 steps. The trials cost 180 and 38 steps, for a total of 398. In contrast, on ID 23, \m{degree} removed the clues $(3,1)$ and $(4,4)$, and the count dropped from eight to four and then to zero. The solution recovered both clues. The file \texttt{docs/ANALISE.md} details these cases and three further traces.
+
+Over the 90 LTN runs, \m{greedy} and \m{degree} reached 82 original solutions, seven more than plain LTN. The former made 19 removals and 130 calls, against 25 removals and 115 calls for the latter. The greedy method removed fewer clues but required more inferences. With LBM, repair solved the single failure only in the relaxed KB.
+
+On examples 2 and 4 of \texttt{sample\_boards.csv}, none of the 288 grids respects all clues. Changing one clue is enough, with six and twelve optimal grids, respectively. On example 2, LTN with \m{greedy} went from 12 violations to zero after removing the 3 at $(4,3)$. On example 4, LBM with \m{random} went from eight to zero by removing the 4 at the same position. Each heuristic with LBM reached the optimum in six of six trials. With LTN, \m{degree}, \m{random} and \m{greedy} reached the optimum in two, five and six trials.
+
+\newpage
+\section{The Davis--Putnam strategy}\label{sec:dp}
+\subsection{Unit propagation as the Davis--Putnam unit-clause rule}
+Davis and Putnam proposed a procedure that decides the satisfiability of a formula in conjunctive normal form by repeatedly simplifying it \cite{dp60}. Its first rule handles unit clauses. If a clause has a single literal $\ell$, every model must make $\ell$ true. Clauses containing $\ell$ are deleted and $\neg\ell$ is deleted from the remaining clauses. A second rule removes pure literals, which occur with only one sign. A third rule eliminates a variable by resolution. Davis, Logemann and Loveland later replaced this third rule with splitting, in which the procedure assigns a value to a variable, simplifies, and backtracks on failure \cite{dll62}. The resulting algorithm, known as DPLL, is the basis of modern SAT solvers.
+
+Our propagation procedure implements the first rule. A clause with a true literal is satisfied. A clause whose literals are all false is a contradiction under the current assignment. If exactly one literal remains unknown and all the others are false, that literal is forced. The process repeats until a full pass produces no new assignment. The pure-literal rule never fires in this KB, because every variable occurs positively in an existence clause and negatively in the pairwise exclusions.
+
+In Sudoku, the unit-clause rule covers two familiar strategies. When a cell has a single possible value, its R1 existence clause becomes unit. When a number fits in only one position of a row, column or block, the corresponding R2, R3 or R4 clause forces that position. The binary exclusions remove incompatible values from other cells. For example, let $a=x_{1,2,3}$ and $b=x_{2,1,3}$. Clause 354 is $\neg a\lor\neg b$ and forbids two 3s in the top-left block. A clue 3 at $(2,1)$ makes $b$ true, and the clause then forces $\neg a$. If other clauses force $a$, the KB is contradictory.
+
+We record the index of each clause and the literal it forced, so every deduction carries a certificate. On example 2, after 42 assignments, clause 354 detects two 3s in the same block. On example 4, also after 42 assignments, clause 375 detects two 2s at $(1,4)$ and $(2,3)$. The test \texttt{test\_propagation\_certificates} replays every explanation from the empty assignment and checks that the stated clause really forces the chosen literal. On its own, propagation completed 18 of the 30 boards and left 12 undetermined. Those 12 boards have more than one solution, so no sound deduction could complete them.
+
+This deductive view contrasts with the other strategies. LTN turns clause $\neg a\lor\neg b$ into the differentiable term $1-p_a p_b$, so degrees of 0.8 and 0.9 give a satisfaction of 0.28 and a gradient. LBM turns it into the energy term $10ab$, which costs 10 when both bits are active. Neither representation decides what follows from the clues. A run of propagation that ends without contradiction can stay incomplete, as on the empty board, where no literal is forced and 288 solutions exist. LBM can still generate answers there because it chooses among possible configurations without requiring each choice to follow from the clues.
+
+\subsection{Complete search with and without the unit-clause rule}
+To measure the contribution of the rule, we implemented DPLL with chronological backtracking. Variables are branched in a fixed order, trying true before false. With the rule, each node runs propagation to a fixed point. Without it, a branch is pruned only when some clause becomes entirely false. Both versions are complete and returned the same verdict on all 36 inputs. Table~\ref{tab:dpll} reports the search effort.
+
+\begin{table}[!ht]
+\centering
+\caption{DPLL search with and without the unit-clause rule. Decisions and conflicts are totals over each set. Time is the mean per board.}\label{tab:dpll}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Inputs & Unit rule & Satisfiable & Decisions & Conflicts & ms\\
+\midrule
+30 boards & without & 30 & 7,472 & 3,496 & 16.52\\
+30 boards & with & 30 & 17 & 0 & 0.49\\
+\midrule
+6 examples & without & 4 & 2,670 & 1,305 & 29.35\\
+6 examples & with & 4 & 1 & 2 & 0.36\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With the rule, the 18 boards with a unique solution needed no decision. The 12 boards with several solutions needed one or two decisions, and none of these decisions led to a conflict. Without the rule, the search needed between 116 and 622 decisions per board. On examples 2 and 4, propagation refuted the input at the root, with no branching at all. The version without the rule needed 726 and 860 decisions to prove the same result. In this small KB, propagation does almost all the work, and splitting is needed only to choose among equivalent solutions.
+
+\subsection{Propagation as preprocessing for LTN and LBM}
+The original pipeline kept propagation as a separate experiment. We then added every positive literal deduced by propagation as an extra clue and ran LTN and LBM on the enlarged input, with the same seeds and budgets. Propagation added between five and twelve clues on the 18 boards it completed and between two and seven on the other 12. For the 18 completed boards, the solvers only had to verify a full grid. Table~\ref{tab:hybrid} compares the two settings on the original clues. Times include propagation and come from a new run on a different machine. They are comparable within the table but not with Table~\ref{tab:general}.
+
+\begin{table}[!ht]
+\centering
+\caption{LTN and LBM with and without unit-propagation preprocessing. Successes on the original clues per level (30 runs) and in total (90 runs). Time and iterations are means.}\label{tab:hybrid}
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Method & Propagation & E & M & H & Total & ms & Iterations\\
+\midrule
+LTN & without & 30 & 27 & 18 & 75 & 81.61 & 43.9\\
+LTN & with & 30 & 28 & 27 & 85 & 32.65 & 15.1\\
+\midrule
+LBM & without & 30 & 30 & 29 & 89 & 12.46 & 3,957.3\\
+LBM & with & 30 & 30 & 30 & 90 & 3.18 & 541.9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The runs without propagation reproduced the success counts and iterations of Table~\ref{tab:general}. With propagation, LTN gained 14 runs and lost four, a net gain of ten. All five remaining LTN failures occurred on boards with several solutions, where propagation cannot fix every cell. LBM recovered its only failure, on ID 24 with seed 0, and needed about seven times fewer proposals. The gain on the hard level was the largest for both methods, because those inputs have the fewest clues and leave the most work to inference.
+
+Preprocessing does not change the KB. It only makes explicit what the clues already entail, so a solution of the enlarged input is always a solution of the original one. This differs from MaxSAT repair, which can remove clues and therefore change the problem. On examples 2 and 4, propagation reports a contradiction with the clause that caused it. That certificate can guide repair toward the clues involved, instead of relying only on the violations of a proposed grid.
+
+\section{9×9 extension}
+In the 9×9 extension there are 729 variables and $3\times3$ blocks. Each family contains 81 groups of nine positions, with one disjunction and 36 exclusions per group. This yields $4\cdot81\cdot37=11{,}988$ structural clauses, plus the clues. We used the same reference solution and removed 1, 20 and 40 values at nested positions, drawn with seed 2026. We also included a classic grid with 30 clues.
+
+\begin{table}[!ht]
+\centering
+\caption{9×9 extension. Successes over seeds 0, 1 and 2, with the same limits as in 4×4. Propagation is deterministic and was evaluated separately.}\label{tab:bonus}
+\small
+\begin{tabular}{@{}rrrrl@{}}
+\toprule
+Empty & Clues & LTN & LBM & Unit propagation\\
+\midrule
+1&80&3/3&3/3&Complete grid\\
+20&61&2/3&3/3&Complete grid\\
+40&41&1/3&0/3&Ten positions undetermined\\
+51&30&0/3&0/3&Complete grid\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:bonus} shows that the number of clues does not determine how easy deduction is. The 30-clue grid was solved by local implications, while the 41-clue grid remained incomplete. On the classic grid, LTN ended with 24, 14 and 12 conflicts and LBM with 24, 18 and 34. Here propagation alone solved the instance that both neural methods failed on. Four grids are not enough to estimate performance on new 9×9 problems.
+
+\section{Conclusion}
+LBM solved more inputs and had a lower mean time in valid pairs. On board 24 of the main set, changing the seed preserved the clues that repair had altered. To assess overfitting, we generated 30 new boards with seed 777 and repeated three runs per board without changing the parameters. LBM solved 88 of 90 runs and LTN 75. The advantage held on new inputs from the same generator.
+
+The Davis--Putnam unit-clause rule was the most effective single component we tested. It made complete search almost free on 4×4 boards, refuted both inconsistent examples with a certificate, and raised LTN from 75 to 85 solved runs and LBM from 89 to 90 when used as preprocessing. The project includes five traces and 22 automated tests.
+
+\renewcommand{\refname}{References}
+\begin{thebibliography}{9}
+\bibitem[Badreddine et al. 2022]{ltn}
+Badreddine, S., d'Avila Garcez, A., Serafini, L. and Spranger, M. (2022).
+\href{https://doi.org/10.1016/j.artint.2021.103649}{Logic Tensor Networks}. \textit{Artificial Intelligence}, 303, 103649.
+\bibitem[Davis et al. 1962]{dll62}
+Davis, M., Logemann, G. and Loveland, D. (1962).
+\href{https://doi.org/10.1145/368273.368557}{A machine program for theorem-proving}. \textit{Communications of the ACM}, 5(7), 394--397.
+\bibitem[Davis and Putnam 1960]{dp60}
+Davis, M. and Putnam, H. (1960).
+\href{https://doi.org/10.1145/321033.321034}{A computing procedure for quantification theory}. \textit{Journal of the ACM}, 7(3), 201--215.
+\bibitem[Mota 2026]{mota}
+Mota, E. (2026). \textit{Trabalho 3 -- Raciocínio em NeSy AI: Sudoku 4×4 com LTN, LBM e MaxSAT} (Assignment 3 -- Reasoning in NeSy AI). Foundations of AI, IComp/UFAM.
+\bibitem[OpenAI 2026]{openai}
+OpenAI (2026). \href{https://chatgpt.com/}{\textit{ChatGPT}}. Support for implementation, testing, analysis and writing.
+\bibitem[Tran et al. 2026]{tran}
+Tran, S., Mota, E. and d'Avila Garcez, A. (2026).
+\href{https://doi.org/10.1002/9781394302406.ch02}{Reasoning in Neurosymbolic AI}. In \textit{Neurosymbolic AI: Foundations and Applications}, ch. 2, sec. 2.3.4, ``Logical Boltzmann Machines''. Wiley.
+\end{thebibliography}
+\end{document}

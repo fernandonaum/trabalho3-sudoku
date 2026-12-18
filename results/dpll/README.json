@@ -1,0 +1,1 @@
+{"torch": "2.16.0+cu132", "note": "python -m sudoku.dpll_comparison; sementes 0,1,2; limites padrão"}

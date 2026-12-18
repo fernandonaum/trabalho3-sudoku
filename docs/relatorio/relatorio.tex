@@ -37,10 +37,10 @@ Fundamentos de IA -- Prof. Edjard Mota -- 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-We compare gradient-based inference (LTN), energy-based sampling (LBM) and heuristic MaxSAT repair on 30 Sudoku boards with three seeds. LBM solved 89 of 90 runs and LTN solved 75. Testing each clue removal through a new inference step allowed greedy repair to complete all 90 LTN runs, yet only 82 outcomes respected the original clues. On two inconsistent boards, exhaustive enumeration showed that changing one clue was necessary and sufficient.
+We compare gradient-based inference (LTN), energy-based sampling (LBM) and heuristic MaxSAT repair on 30 Sudoku boards with three seeds. LBM solved 89 of 90 runs and LTN solved 75. Testing each clue removal through a new inference step allowed greedy repair to complete all 90 LTN runs, yet only 82 outcomes respected the original clues. On two inconsistent boards, exhaustive enumeration showed that changing one clue was necessary and sufficient. We also study the unit-clause rule of Davis and Putnam. Inside a complete DPLL search it reduced the branching decisions on the 30 boards from 7,472 to 17 and refuted both inconsistent boards without branching. Used as a preprocessing step, it raised LTN from 75 to 85 solved runs and LBM from 89 to 90.
 \end{abstract}
 \begin{resumo}
-Comparamos inferência por gradiente (LTN), amostragem por energia (LBM) e reparo heurístico MaxSAT em 30 tabuleiros com três sementes. O LBM resolveu 89 de 90 tentativas e o LTN resolveu 75. Ao testar cada retirada de pista com uma nova inferência, o reparo guloso completou as 90 tentativas do LTN, mas só 82 respostas preservaram todas as pistas. Em duas entradas inconsistentes, a enumeração demonstrou que alterar uma pista era necessário e suficiente.
+Comparamos inferência por gradiente (LTN), amostragem por energia (LBM) e reparo heurístico MaxSAT em 30 tabuleiros com três sementes. O LBM resolveu 89 de 90 tentativas e o LTN resolveu 75. Ao testar cada retirada de pista com uma nova inferência, o reparo guloso completou as 90 tentativas do LTN, mas só 82 respostas preservaram todas as pistas. Em duas entradas inconsistentes, a enumeração demonstrou que alterar uma pista era necessário e suficiente. Estudamos também a regra da cláusula unitária de Davis e Putnam. Em uma busca DPLL completa, ela reduziu as decisões de ramificação nos 30 tabuleiros de 7.472 para 17 e refutou as duas entradas inconsistentes sem ramificar. Como pré-processamento, elevou o LTN de 75 para 85 acertos e o LBM de 89 para 90.
 \end{resumo}
 
 \section{Introdução}
@@ -48,7 +48,7 @@ Uma grade pode respeitar as linhas, colunas e blocos do Sudoku e ainda contraria
 
 A integração entre raciocínio lógico e métodos de aprendizagem permite estudar essa questão com representações diferentes da mesma base de conhecimento (KB) \cite{tran}. Usamos a formulação do Trabalho~3 de Fundamentos de IA \cite{mota}. A proposição $x_{r,c,k}$ indica que a célula $(r,c)$ contém $k$. Os três índices variam de 1 a 4 e definem 64 variáveis booleanas.
 
-Cada grupo de quatro variáveis exige uma disjunção de existência e seis exclusões de pares. R1 agrupa valores por célula. R2, R3 e R4 agrupam posições por número em cada linha, coluna e bloco $2\times2$. As quatro famílias geram $4\cdot16\cdot7=448$ cláusulas estruturais. R5 acrescenta uma cláusula unitária por pista. Esta separação permite medir o efeito de cada pista retirada.
+Cada grupo de quatro variáveis exige uma disjunção de existência e seis exclusões de pares. R1 agrupa valores por célula. R2, R3 e R4 agrupam posições por número em cada linha, coluna e bloco $2\times2$. As quatro famílias geram $4\cdot16\cdot7=448$ cláusulas estruturais. R5 acrescenta uma cláusula unitária por pista. Esta separação permite medir o efeito de cada pista retirada. Como a KB está em forma normal conjuntiva, ela também pode ser processada pelo procedimento simbólico de Davis e Putnam \cite{dp60} e por sua versão com retrocesso, o DPLL \cite{dll62}. A Seção~\ref{sec:dp} usa esse procedimento como referência dedutiva e como pré-processamento para os dois métodos neurais.
 
 \newpage
 \section{Métodos e protocolo experimental}
@@ -201,9 +201,65 @@ Nas 90 tentativas do LTN, \m{greedy} e \m{degree} chegaram a 82 soluções origi
 Nos exemplos 2 e 4 de \texttt{sample\_boards.csv}, nenhuma das 288 grades respeita todas as pistas. Basta alterar uma pista, com seis e doze grades ótimas, respectivamente. No exemplo 2, o LTN com \m{greedy} passou de 12 violações a zero após retirar o 3 de $(4,3)$. No exemplo 4, o LBM com \m{random} passou de oito a zero ao retirar o 4 da mesma posição. Cada heurística com LBM atingiu o ótimo em seis de seis ensaios. Com LTN, \m{degree}, \m{random} e \m{greedy} atingiram o ótimo em dois, cinco e seis ensaios.
 
 \newpage
-\section{Estratégias de raciocínio e extensão 9×9}
-Na propagação unitária, uma cláusula força seu último literal se todos os demais forem falsos. Registramos a justificativa de cada atribuição. Em separado, essa estratégia completou 18 tabuleiros, deixou 12 indeterminados e demonstrou contradições nos exemplos 2 e 4 do professor. As deduções não alimentaram os métodos diretos.
+\section{A estratégia de Davis--Putnam}\label{sec:dp}
+\subsection{Propagação unitária como regra da cláusula unitária}
+Davis e Putnam propuseram um procedimento que decide a satisfatibilidade de uma fórmula em forma normal conjuntiva por simplificações sucessivas \cite{dp60}. A primeira regra trata cláusulas unitárias. Se uma cláusula tem um único literal $\ell$, todo modelo precisa tornar $\ell$ verdadeiro. As cláusulas que contêm $\ell$ são eliminadas e $\neg\ell$ é retirado das demais. Uma segunda regra elimina literais puros, que aparecem com um só sinal. Uma terceira elimina uma variável por resolução. Davis, Logemann e Loveland substituíram essa terceira regra pela ramificação, em que o procedimento atribui um valor a uma variável, simplifica e retrocede em caso de falha \cite{dll62}. O algoritmo resultante, conhecido como DPLL, é a base dos resolvedores SAT modernos.
 
+Nossa propagação implementa a primeira regra. Uma cláusula com um literal verdadeiro está satisfeita. Uma cláusula com todos os literais falsos é uma contradição sob a atribuição atual. Se restar um único literal desconhecido e todos os demais forem falsos, esse literal é obrigatório. O processo continua até que uma passagem completa não produza atribuições novas. A regra do literal puro nunca se aplica nesta KB, porque toda variável aparece positiva em uma cláusula de existência e negativa nas exclusões de pares.
+
+No Sudoku, a regra da cláusula unitária contempla duas estratégias conhecidas. Quando uma célula tem apenas um valor possível, sua cláusula de existência de R1 se torna unitária. Quando um número só cabe em uma posição de uma linha, coluna ou bloco, a cláusula correspondente de R2, R3 ou R4 força essa posição. As exclusões binárias retiram valores incompatíveis de outras células. Por exemplo, sejam $a=x_{1,2,3}$ e $b=x_{2,1,3}$. A cláusula 354 é $\neg a\lor\neg b$ e proíbe dois números 3 no bloco superior esquerdo. Uma pista 3 em $(2,1)$ torna $b$ verdadeiro, e a cláusula passa a forçar $\neg a$. Se outras cláusulas forçarem $a$, a KB é contraditória.
+
+Registramos o índice de cada cláusula e o literal que ela forçou, de modo que cada dedução tem um certificado. No exemplo 2, após 42 atribuições, a cláusula 354 detecta dois números 3 no mesmo bloco. No exemplo 4, também após 42 atribuições, a cláusula 375 detecta dois números 2 em $(1,4)$ e $(2,3)$. O teste \texttt{test\_propagation\_certificates} reconstrói cada explicação desde a atribuição vazia e verifica se a cláusula indicada realmente força o literal escolhido. Isoladamente, a propagação completou 18 dos 30 tabuleiros e deixou 12 indeterminados. Esses 12 tabuleiros têm mais de uma solução, então nenhuma dedução correta poderia completá-los.
+
+Essa visão dedutiva contrasta com as demais estratégias. O LTN transforma a cláusula $\neg a\lor\neg b$ no termo diferenciável $1-p_a p_b$, de modo que graus 0,8 e 0,9 dão satisfação 0,28 e um gradiente. O LBM a transforma no termo de energia $10ab$, que custa 10 quando os dois bits estão ativos. Nenhuma das duas representações decide o que decorre das pistas. Uma propagação que termina sem contradição pode ficar incompleta, como na entrada vazia, em que nenhum literal é forçado e existem 288 soluções. O LBM ainda gera respostas nesse caso porque escolhe entre configurações possíveis sem exigir que cada escolha decorra das pistas.
+
+\subsection{Busca completa com e sem a regra da cláusula unitária}
+Para medir a contribuição da regra, implementamos o DPLL com retrocesso cronológico. As variáveis são ramificadas em ordem fixa, testando verdadeiro antes de falso. Com a regra, cada nó propaga até o ponto fixo. Sem ela, um ramo só é podado quando alguma cláusula fica inteiramente falsa. As duas versões são completas e deram o mesmo veredito nas 36 entradas. A Tabela~\ref{tab:dpll} mostra o esforço de busca.
+
+\begin{table}[!ht]
+\centering
+\caption{Busca DPLL com e sem a regra da cláusula unitária. Decisões e conflitos são totais em cada conjunto. O tempo é a média por tabuleiro.}\label{tab:dpll}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Entradas & Regra unitária & Satisfatíveis & Decisões & Conflitos & ms\\
+\midrule
+30 tabuleiros & sem & 30 & 7.472 & 3.496 & 16,52\\
+30 tabuleiros & com & 30 & 17 & 0 & 0,49\\
+\midrule
+6 exemplos & sem & 4 & 2.670 & 1.305 & 29,35\\
+6 exemplos & com & 4 & 1 & 2 & 0,36\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com a regra, os 18 tabuleiros de solução única não exigiram nenhuma decisão. Os 12 tabuleiros com várias soluções exigiram uma ou duas decisões, e nenhuma delas levou a conflito. Sem a regra, a busca precisou de 116 a 622 decisões por tabuleiro. Nos exemplos 2 e 4, a propagação refutou a entrada na raiz, sem nenhuma ramificação. A versão sem a regra precisou de 726 e 860 decisões para provar o mesmo resultado. Nesta KB pequena, a propagação faz quase todo o trabalho, e a ramificação só é necessária para escolher entre soluções equivalentes.
+
+\subsection{Propagação como pré-processamento para LTN e LBM}
+No fluxo original, a propagação era um experimento separado. Acrescentamos então cada literal positivo deduzido pela propagação como pista adicional e executamos LTN e LBM sobre a entrada ampliada, com as mesmas sementes e orçamentos. A propagação acrescentou de cinco a doze pistas nos 18 tabuleiros que completou e de duas a sete nos outros 12. Nos 18 tabuleiros completos, os métodos só precisaram verificar uma grade cheia. A Tabela~\ref{tab:hybrid} compara as duas configurações nas pistas originais. Os tempos incluem a propagação e vêm de uma nova execução em outra máquina. Eles são comparáveis dentro da tabela, mas não com a Tabela~\ref{tab:geral}.
+
+\begin{table}[!ht]
+\centering
+\caption{LTN e LBM com e sem pré-processamento por propagação unitária. Êxitos nas pistas originais por nível (30 tentativas) e no total (90 tentativas). Tempo e iterações são médias.}\label{tab:hybrid}
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Método & Propagação & F & M & D & Total & ms & Iterações\\
+\midrule
+LTN & sem & 30 & 27 & 18 & 75 & 81,61 & 43,9\\
+LTN & com & 30 & 28 & 27 & 85 & 32,65 & 15,1\\
+\midrule
+LBM & sem & 30 & 30 & 29 & 89 & 12,46 & 3.957,3\\
+LBM & com & 30 & 30 & 30 & 90 & 3,18 & 541,9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As execuções sem propagação reproduziram os êxitos e as iterações da Tabela~\ref{tab:geral}. Com propagação, o LTN ganhou 14 tentativas e perdeu quatro, um ganho líquido de dez. As cinco falhas restantes do LTN ocorreram em tabuleiros com várias soluções, onde a propagação não fixa todas as células. O LBM recuperou sua única falha, no ID 24 com semente 0, e precisou de cerca de sete vezes menos propostas. O ganho no nível difícil foi o maior para os dois métodos, porque essas entradas têm menos pistas e deixam mais trabalho para a inferência.
+
+O pré-processamento não altera a KB. Ele apenas torna explícito o que as pistas já implicam, então uma solução da entrada ampliada é sempre solução da original. Isso difere do reparo MaxSAT, que pode retirar pistas e, portanto, mudar o problema. Nos exemplos 2 e 4, a propagação aponta a contradição junto com a cláusula que a causou. Esse certificado pode orientar o reparo para as pistas envolvidas, em vez de depender apenas das violações de uma grade proposta.
+
+\section{Extensão 9×9}
 Na extensão 9×9 há 729 variáveis e blocos $3\times3$. Cada família contém 81 grupos de nove posições, com uma disjunção e 36 exclusões por grupo. Resultam $4\cdot81\cdot37=11.988$ cláusulas estruturais, além das pistas. Usamos a mesma solução de referência para retirar 1, 20 e 40 valores em posições aninhadas, sorteadas com semente 2026. Incluímos também uma grade clássica com 30 pistas.
 
 \begin{table}[!ht]
@@ -222,16 +278,24 @@ Vazias & Pistas & LTN & LBM & Propagação unitária\\
 \end{tabular}
 \end{table}
 
-A Tabela~\ref{tab:bonus} mostra que a quantidade de pistas não determina a facilidade de dedução. A de 30 pistas foi resolvida por implicações locais e a de 41 ficou incompleta. Na clássica, o LTN terminou com 24, 14 e 12 conflitos e o LBM com 24, 18 e 34. Quatro grades não permitem estimar o desempenho em novos problemas 9×9.
+A Tabela~\ref{tab:bonus} mostra que a quantidade de pistas não determina a facilidade de dedução. A de 30 pistas foi resolvida por implicações locais e a de 41 ficou incompleta. Na clássica, o LTN terminou com 24, 14 e 12 conflitos e o LBM com 24, 18 e 34. Aqui a propagação sozinha resolveu a instância em que os dois métodos neurais falharam. Quatro grades não permitem estimar o desempenho em novos problemas 9×9.
 
 \section{Conclusão}
-O LBM resolveu mais entradas e teve menor tempo médio nos pares válidos. No tabuleiro 24 da base principal, mudar a semente preservou as pistas que o reparo alterou. Para avaliar o ajuste, geramos 30 novos tabuleiros com a semente 777 e repetimos as três execuções por grade, sem alterar os parâmetros. O LBM resolveu 88 de 90 tentativas e o LTN, 75. A vantagem se manteve em novas entradas do mesmo gerador. O projeto inclui cinco rastros e 22 testes automatizados.
+O LBM resolveu mais entradas e teve menor tempo médio nos pares válidos. No tabuleiro 24 da base principal, mudar a semente preservou as pistas que o reparo alterou. Para avaliar o ajuste, geramos 30 novos tabuleiros com a semente 777 e repetimos as três execuções por grade, sem alterar os parâmetros. O LBM resolveu 88 de 90 tentativas e o LTN, 75. A vantagem se manteve em novas entradas do mesmo gerador.
+
+A regra da cláusula unitária de Davis--Putnam foi o componente isolado mais eficaz que testamos. Ela tornou a busca completa quase gratuita nos tabuleiros 4×4, refutou os dois exemplos inconsistentes com um certificado e, como pré-processamento, elevou o LTN de 75 para 85 acertos e o LBM de 89 para 90. O projeto inclui cinco rastros e 22 testes automatizados.
 
 \renewcommand{\refname}{Referências consultadas}
 \begin{thebibliography}{9}
 \bibitem[Badreddine et al. 2022]{ltn}
 Badreddine, S., d'Avila Garcez, A., Serafini, L. e Spranger, M. (2022).
 \href{https://doi.org/10.1016/j.artint.2021.103649}{Logic Tensor Networks}. \textit{Artificial Intelligence}, 303, 103649.
+\bibitem[Davis et al. 1962]{dll62}
+Davis, M., Logemann, G. e Loveland, D. (1962).
+\href{https://doi.org/10.1145/368273.368557}{A machine program for theorem-proving}. \textit{Communications of the ACM}, 5(7), 394--397.
+\bibitem[Davis e Putnam 1960]{dp60}
+Davis, M. e Putnam, H. (1960).
+\href{https://doi.org/10.1145/321033.321034}{A computing procedure for quantification theory}. \textit{Journal of the ACM}, 7(3), 201--215.
 \bibitem[Mota 2026]{mota}
 Mota, E. (2026). \textit{Trabalho 3 -- Raciocínio em NeSy AI: Sudoku 4×4 com LTN, LBM e MaxSAT}. Fundamentos de IA, IComp/UFAM.
 \bibitem[OpenAI 2026]{openai}
